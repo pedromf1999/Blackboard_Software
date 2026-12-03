@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.6** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **18.7** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -420,6 +420,16 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
   estão em grupos que os aumentam ou encolhem. O mesmo valia para o Cortar, para
   uma nota que ficou vazia ao escrever e para um desenho feito em cima de
   uma imagem (`DeleteItems`).
+- **Desagrupar deixa tudo onde se via** (18.7), mesmo num grupo aumentado,
+  encolhido, rodado, espelhado ou mexido, solto no quadro ou dentro de
+  outro grupo. Cada elemento ficava com a escala e a posição próprias, que
+  só faziam sentido dentro do grupo desfeito: um grupo a metade do tamanho
+  e mexido punha o que tinha a dobrar do tamanho, onde estava antes de o
+  grupo ser mexido. Agora cada um fica com o que o grupo lhe fazia
+  (`UngroupItems`). O Ctrl+Z devolve o grupo ao grupo onde estava -- o Qt
+  tira-o de lá ao tirá-lo do quadro, e voltava solto -- com as caixas de
+  todos como estavam, incluindo a do grupo de fora, que ao sair dele se
+  reajustava sem o subgrupo.
 - Cada grupo guarda quando foi criado e editado (aparece no painel de
   camadas).
 

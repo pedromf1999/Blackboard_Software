@@ -497,40 +497,78 @@ class GroupItems(QtGui.QUndoCommand):
 
 
 class UngroupItems(QtGui.QUndoCommand):
-    """Dissolve the given groups, keeping their items."""
+    """Dissolve the given groups, keeping their items where they are seen.
+
+    A group scales, turns and places what is in it, and an item taken
+    out kept its own position and scale, which meant something only in
+    there: ungrouping a group made half the size and moved put what was
+    in it at twice the size, where it had been before the move. Each
+    item now takes up what the group did for it. And Qt takes a group
+    out of the group it is in as it takes it off the board, so undoing
+    put a subgroup back on the board, loose: where each group sat is
+    remembered, and the boxes of the groups around it.
+    """
 
     def __init__(self, scene, groups):
         super().__init__('Ungroup items')
         self.scene = scene
         self.groups = list(groups)
+        self.parents = [group.parentItem() for group in self.groups]
         self.children = [group.bee_children() for group in self.groups]
-        self.positions = [[item.pos() for item in children]
-                          for children in self.children]
+        # Their own values inside the group, to be given back on undo
+        self.places = [[(item.pos(), item.scale(), item.rotation(),
+                         QtGui.QTransform(item.transform()))
+                        for item in children]
+                       for children in self.children]
+        self.boxes = {}
 
     def redo(self):
+        # Before anything is let go of: leaving the group the ungrouped
+        # one is in refits that group's box
+        self.boxes = {}
+        for group in self.groups:
+            box = group
+            while box is not None:
+                if getattr(box, 'TYPE', None) == 'group':
+                    self.boxes.setdefault(box, box.rect())
+                box = box.parentItem()
         self.scene.deselect_all_items()
-        for group, children in zip(self.groups, self.children):
+        for group, parent, children in zip(
+                self.groups, self.parents, self.children):
             group.set_children_interactive(True)
             for item in children:
-                # Keep the item where it appears on screen
+                # Keep the item as it appears on screen
                 scene_pos = item.scenePos()
-                item.setParentItem(group.parentItem())
-                if item.parentItem() is None:
-                    self.scene.addItem(item)
+                appearance = item.get_appearance()
+                item.setParentItem(parent)
+                item.set_appearance(appearance)
+                if parent is None:
                     item.setPos(scene_pos)
+                else:
+                    item.setPos(parent.mapFromScene(scene_pos))
                 item.setSelected(True)
             self.scene.removeItem(group)
 
     def undo(self):
-        for group, children, positions in zip(
-                self.groups, self.children, self.positions):
-            self.scene.addItem(group)
-            for item, pos in zip(children, positions):
+        for group, parent, children, places in zip(
+                self.groups, self.parents, self.children, self.places):
+            if parent is not None and parent.scene() is self.scene:
+                group.setParentItem(parent)
+            else:
+                self.scene.addItem(group)
+            for item, (pos, scale, rotation, transform) in zip(
+                    children, places):
                 item.setParentItem(group)
+                item.setTransform(transform)
+                item.setScale(scale)
+                item.setRotation(rotation)
                 item.setPos(pos)
-            group.fit_to_children()
             group.set_children_interactive(False)
         self.scene.deselect_all_items()
+        for group, rect in self.boxes.items():
+            if group.scene() is self.scene and group.rect() != rect:
+                group.prepareGeometryChange()
+                group.setRect(rect)
         for group in self.groups:
             group.setSelected(True)
 
