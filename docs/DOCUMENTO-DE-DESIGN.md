@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.5** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **18.6** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -411,6 +411,15 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Trancar:** um grupo trancado é uma peça só.
 - Arrastar um elemento para cima de um grupo põe-no lá dentro; Alt ao
   arrastar tira-o. Colar dentro de um grupo também.
+- **Desfazer um apagar devolve o elemento ao grupo onde estava** (18.6), do
+  tamanho e no sítio em que estava, com a caixa do grupo como estava. O Qt
+  tira um elemento do grupo ao tirá-lo do quadro, e o Ctrl+Z devolvia-o ao
+  quadro solto, com a escala e a posição próprias, que dentro de um grupo
+  o grupo multiplica: num grupo a um quarto do tamanho, voltava quatro
+  vezes maior e noutro sítio. No BVR001, 277 dos 401 elementos em grupos
+  estão em grupos que os aumentam ou encolhem. O mesmo valia para o Cortar, para
+  uma nota que ficou vazia ao escrever e para um desenho feito em cima de
+  uma imagem (`DeleteItems`).
 - Cada grupo guarda quando foi criado e editado (aparece no painel de
   camadas).
 

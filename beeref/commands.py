@@ -52,20 +52,63 @@ class InsertItems(QtGui.QUndoCommand):
 
 
 class DeleteItems(QtGui.QUndoCommand):
+    """Take items off the board.
+
+    Qt takes an item out of its group as it takes it off the board, so
+    undoing put it back on the board itself, at its own scale and
+    position -- which inside a group are the group's to multiply: a
+    note deleted from a group made a quarter of the size came back four
+    times as big, and somewhere else. The same for a drawing on a
+    picture. Each item's parent is remembered, and the boxes of the
+    groups it was in, which may have been refitted without it since.
+    """
+
     def __init__(self, scene, items):
         super().__init__('Delete items')
         self.scene = scene
         self.items = items
+        self.places = []
+        self.boxes = {}
 
     def redo(self):
+        self.places = []
+        self.boxes = {}
+        for item in self.items:
+            depth = 0
+            parent = item.parentItem()
+            while parent is not None:
+                if getattr(parent, 'TYPE', None) == 'group':
+                    self.boxes.setdefault(parent, parent.rect())
+                depth += 1
+                parent = parent.parentItem()
+            self.places.append((item.parentItem(), depth, item.scenePos(),
+                                item.get_appearance()))
         for item in self.items:
             self.scene.removeItem(item)
 
     def undo(self):
         self.scene.deselect_all_items()
+        # Outer ones first, should a group and something in it both
+        # have gone: what is in it comes back with it
+        order = sorted(zip(self.items, self.places), key=lambda p: p[1][1])
+        for item, (parent, _, scene_pos, appearance) in order:
+            if item.scene() is self.scene:
+                continue
+            if parent is not None and parent.scene() is self.scene:
+                # Its own position and scale mean what they did in there
+                item.setParentItem(parent)
+            else:
+                self.scene.addItem(item)
+                if parent is not None:
+                    # Its group is gone: as it was seen, on the board
+                    item.set_appearance(appearance)
+                    item.setPos(scene_pos)
+        for group, rect in self.boxes.items():
+            if group.scene() is self.scene and group.rect() != rect:
+                group.prepareGeometryChange()
+                group.setRect(rect)
         for item in self.items:
             item.setSelected(True)
-            self.scene.addItem(item)
 
 
 class MoveItemsBy(QtGui.QUndoCommand):
