@@ -5964,6 +5964,22 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             charformat.setFontPointSize(size)
             self.apply_to_run(run_start, run_end, charformat)
 
+        # An empty line has no run to scale, only the size it gives what
+        # is written in it; left out, a note made bigger went on writing
+        # its empty lines at the old size
+        block = self.document().findBlock(start)
+        while block.isValid() and block.position() <= end:
+            if block.length() == 1:
+                cursor = QtGui.QTextCursor(block)
+                size = cursor.charFormat().fontPointSize()
+                if size <= 0:
+                    size = QtGui.QFontInfo(self.font()).pointSize()
+                charformat = QtGui.QTextCharFormat()
+                charformat.setFontPointSize(
+                    min(maximum, max(minimum, size * factor)))
+                cursor.mergeBlockCharFormat(charformat)
+            block = block.next()
+
     def apply_char_format(self, charformat):
         """Apply the given char format to the current selection, or to the
         whole text if nothing is selected."""
@@ -7422,6 +7438,9 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             return
         word_end = self.word_ended_by(event)
         spaced_from = self.line_making_more_lines(event)
+        if (event.matches(QtGui.QKeySequence.StandardKey.Paste)
+                or (event.text() and event.text().isprintable())):
+            self.fit_cursor_to_words()
         if self.list_key_press(event):
             event.accept()
         else:
@@ -7828,15 +7847,80 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         if mimedata is None or not mimedata.hasHtml():
             return False
         cursor = self.textCursor()
-        size = cursor.charFormat().fontPointSize()
-        if size <= 0:
-            size = self.usual_point_size()
-        fragment = self.fitted_fragment(mimedata.html(), size)
+        fragment = self.fitted_fragment(mimedata.html(),
+                                        self.size_for_words_at(cursor))
         if fragment is None:
             return False
         cursor.insertFragment(fragment)
         self.setTextCursor(cursor)
         return True
+
+    def drawn_size(self, charformat):
+        """The size, in points, words in this format are drawn at."""
+
+        return (charformat.fontPointSize()
+                or QtGui.QFontInfo(self.font()).pointSizeF())
+
+    def size_for_words_at(self, cursor):
+        """The size words put in at the cursor take, in points: the size
+        of the words they are put among.
+
+        An empty line is the exception. It has no words, only the size it
+        gives what is written in it, which making the note bigger left
+        behind until 18.5: on the real board a third of the empty lines
+        were still at nine points in notes at fourteen to nineteen, and
+        words pasted or typed into one came in at half the size of the
+        rest. An empty line at the size of the words before it or after
+        it keeps its own; one at neither takes the size of the words
+        before it.
+        """
+
+        own = cursor.charFormat().fontPointSize()
+        block = cursor.block()
+        if cursor.hasSelection() or block.length() > 1:
+            return own if own > 0 else self.usual_point_size()
+        own = self.drawn_size(cursor.charFormat())
+        around = [size for size in (self.words_size_beside(block, -1),
+                                    self.words_size_beside(block, 1))
+                  if size is not None]
+        if not around or any(abs(own - size) < 0.01 for size in around):
+            return own
+        return around[0]
+
+    def words_size_beside(self, block, step):
+        """The size of the nearest words before an empty line (step -1)
+        or after it (step 1), or None when there are none."""
+
+        block = block.previous() if step < 0 else block.next()
+        while block.isValid():
+            if block.length() > 1:
+                cursor = QtGui.QTextCursor(block)
+                if step < 0:
+                    # The format of its last letter rather than its first
+                    cursor.movePosition(
+                        QtGui.QTextCursor.MoveOperation.EndOfBlock)
+                return self.drawn_size(cursor.charFormat())
+            block = block.previous() if step < 0 else block.next()
+        return None
+
+    def fit_cursor_to_words(self):
+        """In an empty line left at another size, give the cursor the size
+        of the words around it, for what is typed or pasted next.
+
+        The size goes on the cursor alone, as a size chosen before typing
+        does: nothing in the note changes until words come in.
+        """
+
+        cursor = self.textCursor()
+        if cursor.hasSelection() or cursor.block().length() > 1:
+            return
+        size = self.size_for_words_at(cursor)
+        if abs(size - self.drawn_size(cursor.charFormat())) < 0.01:
+            return
+        charformat = QtGui.QTextCharFormat()
+        charformat.setFontPointSize(size)
+        cursor.mergeCharFormat(charformat)
+        self.setTextCursor(cursor)
 
     def fitted_fragment(self, html, size):
         """What was copied, with its words brought to this size.

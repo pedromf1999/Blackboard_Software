@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.4** (novembro de 2026). Este documento descreve o que o
+Estado na versão **18.5** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -255,6 +255,17 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
   outra nota, mantém os destaques. Um só passo de desfazer. Texto simples
   já entrava no formato do cursor. Medido antes: texto colado deste chat
   entrava a 11 pt numa nota de 14 pt.
+  - **Linhas vazias** (18.5): uma linha vazia não tem palavras, só o tamanho
+    que dá ao que lá se escrever, e o Qt guarda-o à parte. Aumentar a letra
+    (Ctrl+= ou os botões) mudava as palavras mas não as linhas vazias. No
+    BVR001, 31 das 87 linhas vazias estavam a 9 pt em notas de 14 a 19 pt, e
+    o que se colava ou escrevia numa delas entrava a 9 pt: era o "ainda cola
+    de outro tamanho" que voltou a aparecer depois da 16.1. Agora aumentar a letra leva as linhas
+    vazias junto. As que já estavam assim nos quadros antigos ficam como
+    estão no ficheiro, mas o que lá se cola ou escreve entra no tamanho das
+    palavras de cima (`size_for_words_at`, `fit_cursor_to_words`). Uma linha
+    vazia do tamanho das palavras de cima ou de baixo fica com o dela (o
+    espaço por cima de um título continua no tamanho do título).
 - **Colar num título ou numa descrição** (16.1): só as palavras, numa linha,
   na letra e tamanho da faixa (antes trazia a formatação copiada até se
   acabar de escrever).
@@ -649,6 +660,14 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   (`[ ]`, `[x]`) e os números, como aparecem no quadro.
 - Copiar uma imagem leva a descrição; copiar um grupo leva tudo o que tem.
 - Colar põe o que foi copiado onde está o rato.
+- **O que se copia de dentro de um grupo volta do tamanho com que se via**
+  (18.5). Um grupo aumenta, encolhe, roda e espelha o que tem dentro, e a
+  cópia nasce fora de qualquer grupo com a escala e a posição próprias do
+  original, que lá dentro o grupo multiplicava. No BVR001 uma nota copiada
+  de um subgrupo voltava 5,2 vezes maior. Agora a cópia leva também o que
+  os grupos lhe faziam (`board_place`, guardado no momento de copiar,
+  porque o Cortar já a tirou do grupo quando se cola), e vários elementos
+  copiados juntos ficam nas mesmas posições uns dos outros.
 
 ## 9. Ficheiros
 - Os quadros gravam-se em **`.blk`** (abre também os `.bee` do BeeRef). São
@@ -856,6 +875,16 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **O tamanho de uma linha vazia está noutro sítio** (18.5). O Qt guarda o
+  formato de uma linha vazia no separador do parágrafo, não em letras: os
+  "runs" de `text_runs` não o apanham, e um `mergeCharFormat` que começa no
+  início da linha vazia também não. Muda-se com `mergeBlockCharFormat`, e
+  lê-se com `QTextCursor(block).charFormat()`.
+- **O duplo clique do QTest não larga o botão** (18.5). `QTest.mouseDClick`
+  envia carregar, largar e duplo clique, sem o último largar que o rato real
+  dá. A nota fica agarrada ao rato, e o clique seguinte vai para ela: parece
+  que duplo clique noutra nota a escolhe junto com a primeira. Em sondas,
+  juntar um `mouseRelease` a seguir.
 - **O Qt mexe o quadro para mostrar o cursor de uma nota afixada** (18.4).
   O `QGraphicsTextItem` traz o cursor para a vista calculando onde ele está
   como se a nota estivesse no quadro, ao zoom do quadro. Numa nota afixada

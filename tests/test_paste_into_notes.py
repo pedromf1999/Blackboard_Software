@@ -194,6 +194,99 @@ def test_undo_while_writing_takes_the_paste_back(view):
     note.exit_edit_mode()
 
 
+# Empty lines
+
+def made_bigger_before_18_5(view):
+    """A note at nine points made fourteen the way it was until 18.5:
+    its words, but not its empty line, which stays at nine."""
+
+    note = note_at(view, 'above\n\nbelow', 9)
+    for start, end, _ in note.text_runs(
+            0, note.document().characterCount() - 1):
+        charformat = QtGui.QTextCharFormat()
+        charformat.setFontPointSize(14)
+        note.apply_to_run(start, end, charformat)
+    return note
+
+
+def empty_line(note):
+    return note.document().findBlockByNumber(1)
+
+
+def size_in_line(note, number):
+    return QtGui.QTextCursor(
+        note.document().findBlockByNumber(number)).charFormat()
+
+
+def writing_in_the_empty_line(note):
+    note.enter_edit_mode()
+    note.setTextCursor(QtGui.QTextCursor(empty_line(note)))
+
+
+def test_words_pasted_into_an_empty_line_left_small_take_the_notes_size(
+        view):
+    note = made_bigger_before_18_5(view)
+    assert size_in_line(note, 1).fontPointSize() == 9
+    writing_in_the_empty_line(note)
+    source = note_at(view, 'pasted', 9)
+    with holding(copied_from(source), 'pasted'):
+        note.keyPressEvent(ctrl_v())
+    assert size_of(note, 'pasted') == 14
+    note.exit_edit_mode()
+
+
+def test_words_typed_into_an_empty_line_left_small_take_the_notes_size(view):
+    note = made_bigger_before_18_5(view)
+    writing_in_the_empty_line(note)
+    note.keyPressEvent(QtGui.QKeyEvent(
+        QtCore.QEvent.Type.KeyPress, Qt.Key.Key_X,
+        Qt.KeyboardModifier.NoModifier, 'x'))
+    assert note.toPlainText() == 'above\nx\nbelow'
+    assert size_of(note, 'x') == 14
+    note.exit_edit_mode()
+
+
+def test_an_empty_line_at_the_size_of_the_words_after_it_keeps_it(view):
+    # The room above a heading, made by Enter at its start: what is
+    # written there goes on at the heading's size
+    note = note_at(view, 'words\n\nHeading', 10)
+    charformat = QtGui.QTextCharFormat()
+    charformat.setFontPointSize(20)
+    QtGui.QTextCursor(empty_line(note)).mergeBlockCharFormat(charformat)
+    heading = QtGui.QTextCursor(note.document().findBlockByNumber(2))
+    heading.movePosition(QtGui.QTextCursor.MoveOperation.EndOfBlock,
+                         QtGui.QTextCursor.MoveMode.KeepAnchor)
+    heading.mergeCharFormat(charformat)
+    assert size_in_line(note, 1).fontPointSize() == 20
+    assert size_of(note, 'Heading') == 20
+    writing_in_the_empty_line(note)
+    note.keyPressEvent(QtGui.QKeyEvent(
+        QtCore.QEvent.Type.KeyPress, Qt.Key.Key_X,
+        Qt.KeyboardModifier.NoModifier, 'x'))
+    assert size_of(note, 'x') == 20
+    note.exit_edit_mode()
+
+
+def test_making_a_note_bigger_takes_its_empty_lines_along(view):
+    note = note_at(view, 'above\n\nbelow', 10)
+    note.scale_font_size(1.5, 1, 400)
+    assert size_of(note, 'above') == 15
+    assert size_in_line(note, 1).fontPointSize() == 15
+
+
+def test_making_some_words_bigger_leaves_empty_lines_elsewhere(view):
+    note = note_at(view, 'above\n\nbelow', 10)
+    note.enter_edit_mode()
+    cursor = note.textCursor()
+    cursor.setPosition(0)
+    cursor.setPosition(5, QtGui.QTextCursor.MoveMode.KeepAnchor)
+    note.setTextCursor(cursor)
+    note.scale_font_size(1.5, 1, 400)
+    assert size_of(note, 'above') == 15
+    assert size_in_line(note, 1).fontPointSize() == 10
+    note.exit_edit_mode()
+
+
 # Titles and captions
 
 def test_a_title_takes_the_words_alone_on_one_line(view):

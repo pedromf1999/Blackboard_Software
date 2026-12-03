@@ -111,6 +111,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         # window; not saved
         self.pins_scroll = 0
         self.internal_clipboard = []
+        # Where each of those sat on the board when copied; see
+        # board_place
+        self.internal_clipboard_places = {}
         self.rubberband_item = RubberbandItem()
         self.multi_select_item = MultiSelectItem()
         self._clear_ongoing = False
@@ -317,15 +320,45 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         if self.crop_item:
             self.crop_item.exit_crop_mode(confirm=False)
 
+    def board_place(self, item):
+        """Where an item in a group sits on the board, and how the groups
+        it is in scale, turn and flip it. None for one on the board.
+
+        A copy is made outside any group, with the item's own position
+        and scale -- which, inside a group, the group multiplies: on the
+        real board a note copied out of a subgroup came back five times
+        the size of the one copied. Taken when copying, since an item
+        cut is out of its group by the time it is pasted.
+        """
+
+        if item.parentItem() is None or getattr(item, 'is_pinned', False):
+            return None
+        return (item.scenePos(), item.parent_scale(),
+                item.parent_rotation(), item.parent_flip())
+
     def copy_selection_to_internal_clipboard(self):
         self.internal_clipboard = []
+        self.internal_clipboard_places = {}
         for item in self.selectedItems(user_only=True):
             self.internal_clipboard.append(item)
+            self.internal_clipboard_places[item] = self.board_place(item)
 
     def paste_from_internal_clipboard(self, position):
         copies = []
         for item in self.internal_clipboard:
             copy = item.create_copy()
+            if item in self.internal_clipboard_places:
+                place = self.internal_clipboard_places[item]
+            else:
+                place = self.board_place(item)
+            if place is not None:
+                # As big, as turned and where it was seen, now that no
+                # group does that for it
+                scene_pos, scale, rotation, flip = place
+                copy.setPos(scene_pos)
+                copy.set_appearance((copy.scale() * scale,
+                                     copy.rotation() + rotation,
+                                     copy.flip() * flip))
             copies.append(copy)
         self.undo_stack.beginMacro('Paste items')
         self.undo_stack.push(commands.InsertItems(self, copies, position))

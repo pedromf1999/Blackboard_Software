@@ -1142,6 +1142,8 @@ class BeeGraphicsView(MainControlsMixin,
             self.mapToScene(self.viewport().rect().center()))
         # Copied here, pasted there
         sheet.scene.internal_clipboard = self.scene.internal_clipboard
+        sheet.scene.internal_clipboard_places = (
+            self.scene.internal_clipboard_places)
 
         self.disconnect_current_sheet()
         self.sheets.current = sheet
