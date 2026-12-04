@@ -280,7 +280,7 @@ def test_control_c_in_a_window_reaches_the_note(
 
 @patch('PyQt6.QtWidgets.QApplication.clipboard')
 def test_a_stretch_of_one_line_goes_as_its_words_alone(clipboard_mock, view):
-    # Left to Qt until 19.1, which started it with an empty line
+    # Left to Qt until 18.5, which started it with an empty line
     item = written_list(view)
     start = item.task_blocks(done=False)[0].position()
     pick(item, start + 1, start + 4)

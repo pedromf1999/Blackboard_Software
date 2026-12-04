@@ -26,10 +26,10 @@ PUT_DOWN_TOOLS = (TASKS_TOOL, TABLE_TOOL)
 APPNAME_FULL = f'{APPNAME} Reference Image Viewer'
 
 # Blackboard's own version, unrelated to BeeRef's numbering. It goes up by
-# one on every commit, so the version in the About box names the exact
-# commit a build came from. This is the only place it is written down;
-# pyproject.toml reads it from here.
-VERSION = '19.1'
+# 0.1 only when a release is published, so a version names a published
+# release; ordinary commits leave it alone. This is the only place it is
+# written down; pyproject.toml reads it from here.
+VERSION = '18.4'
 
 UPSTREAM_NAME = 'BeeRef'
 WEBSITE = 'https://github.com/rbreu/beeref'

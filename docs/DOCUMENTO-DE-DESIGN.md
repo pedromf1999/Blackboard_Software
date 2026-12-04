@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **19.1** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **18.4** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -311,7 +311,7 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Tabelas** (Alt+T): cabeçalhos, juntar e separar células, arrastar
   divisórias; colar uma tabela do Excel, Word, Sheets ou Teams cria uma
   tabela.
-  - **Colar células numa tabela** (18.8): células copiadas ou cortadas de
+  - **Colar células numa tabela** (18.5): células copiadas ou cortadas de
     uma tabela (de uma nota, do Excel, ou texto separado por tabs) e
     coladas com o cursor numa célula entram uma por célula, dessa para a
     direita e para baixo, como numa folha de cálculo. Antes iam todas para
@@ -425,7 +425,7 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Trancar:** um grupo trancado é uma peça só.
 - Arrastar um elemento para cima de um grupo põe-no lá dentro; Alt ao
   arrastar tira-o. Colar dentro de um grupo também.
-- **Desfazer um apagar devolve o elemento ao grupo onde estava** (18.6), do
+- **Desfazer um apagar devolve o elemento ao grupo onde estava** (18.5), do
   tamanho e no sítio em que estava, com a caixa do grupo como estava. O Qt
   tira um elemento do grupo ao tirá-lo do quadro, e o Ctrl+Z devolvia-o ao
   quadro solto, com a escala e a posição próprias, que dentro de um grupo
@@ -434,7 +434,7 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
   estão em grupos que os aumentam ou encolhem. O mesmo valia para o Cortar, para
   uma nota que ficou vazia ao escrever e para um desenho feito em cima de
   uma imagem (`DeleteItems`).
-- **Desagrupar deixa tudo onde se via** (18.7), mesmo num grupo aumentado,
+- **Desagrupar deixa tudo onde se via** (18.5), mesmo num grupo aumentado,
   encolhido, rodado, espelhado ou mexido, solto no quadro ou dentro de
   outro grupo. Cada elemento ficava com a escala e a posição próprias, que
   só faziam sentido dentro do grupo desfeito: um grupo a metade do tamanho
@@ -691,7 +691,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 ## 8. Copiar e colar
 - Copiar texto para outros programas leva o título e as listas com as caixas
   (`[ ]`, `[x]`) e os números, como aparecem no quadro.
-- **Copiar e colar linhas de uma lista de tarefas** (19.1). Palavras de uma
+- **Copiar e colar linhas de uma lista de tarefas** (18.5). Palavras de uma
   linha (não a primeira) copiadas e coladas na caixa nova por baixo da
   lista deixavam uma caixa vazia no meio: essa cópia era do Qt, que põe
   uma linha vazia à frente (até no texto simples) e leva as palavras como
@@ -707,14 +707,14 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   antes.
 - Copiar uma imagem leva a descrição; copiar um grupo leva tudo o que tem.
 - Colar põe o que foi copiado onde está o rato.
-- **Imagens copiadas numa pasta** (18.9): Ctrl+C numa pasta do Windows (ou
+- **Imagens copiadas numa pasta** (18.5): Ctrl+C numa pasta do Windows (ou
   do Finder) e Ctrl+V no quadro trazem as imagens, como arrastá-las. A
   área de transferência leva os ficheiros e também os caminhos em texto,
   e só o texto era lido: aparecia uma nota com os caminhos. Só ficheiros
   do computador; um endereço copiado do browser continua a ser um link, e
   caminhos escritos como texto continuam a dar uma nota. Colar dentro de
   uma nota a escrever continua a pôr os caminhos como texto.
-- **Várias imagens com o quadro visto de longe** (19.0): as imagens novas
+- **Várias imagens com o quadro visto de longe** (18.5): as imagens novas
   são arrumadas lado a lado (`arrange_optimal`, com o rpack), que conta em
   números inteiros de 32 bits no Windows. Com o BVR001 visto inteiro, uma
   imagem nova mede centenas de milhões de unidades; a arrumação rebentava
