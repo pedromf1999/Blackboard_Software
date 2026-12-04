@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.7** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **18.8** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -311,6 +311,20 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Tabelas** (Alt+T): cabeçalhos, juntar e separar células, arrastar
   divisórias; colar uma tabela do Excel, Word, Sheets ou Teams cria uma
   tabela.
+  - **Colar células numa tabela** (18.8): células copiadas ou cortadas de
+    uma tabela (de uma nota, do Excel, ou texto separado por tabs) e
+    coladas com o cursor numa célula entram uma por célula, dessa para a
+    direita e para baixo, como numa folha de cálculo. Antes iam todas para
+    a célula do cursor, como uma tabela lá dentro, e mudar uma coluna de
+    sítio obrigava a copiar célula a célula. O que as células tinham é
+    substituído; a tabela ganha as linhas e colunas que faltarem. As
+    células ficam com o aspeto delas (um cabeçalho continua cabeçalho, uma
+    célula colorida mantém a cor e as palavras ficam legíveis nela). Um só
+    passo de desfazer. Palavras soltas, uma só célula, ou uma tabela com
+    texto à volta continuam a entrar como antes; fora de uma tabela, uma
+    tabela colada continua a entrar inteira (`paste_into_cells`). Não há
+    "inserir coluna à esquerda": o dono acha bem, e com isto basta inserir
+    à direita e mudar a coluna.
 - Uma nota escrita ou colada por cima de um grupo entra no grupo.
 - **Ortografia** (13.3), em duas línguas ao mesmo tempo, porque as notas
   misturam-nas: uma palavra está certa se qualquer uma a conhecer.

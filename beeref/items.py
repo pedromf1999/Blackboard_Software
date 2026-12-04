@@ -30,7 +30,7 @@ import re
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from beeref import commands, imagecache, link_preview
+from beeref import commands, imagecache, link_preview, tables
 from beeref.assets import BeeAssets
 from beeref.config import BeeSettings
 from beeref.constants import COLORS, CORNER_RADIUS
@@ -7844,7 +7844,11 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         anything was put in.
         """
 
-        if mimedata is None or not mimedata.hasHtml():
+        if mimedata is None:
+            return False
+        if self.paste_into_cells(mimedata):
+            return True
+        if not mimedata.hasHtml():
             return False
         cursor = self.textCursor()
         fragment = self.fitted_fragment(mimedata.html(),
@@ -7854,6 +7858,130 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         cursor.insertFragment(fragment)
         self.setTextCursor(cursor)
         return True
+
+    def paste_into_cells(self, mimedata):
+        """Paste cells copied from a table one to a cell, from the cell
+        the cursor is in to the right and down.
+
+        Qt put them all into that one cell, as a table inside it: moving
+        a column of a table already filled in meant copying it over a
+        cell at a time. What the cells pasted over held is replaced, as
+        in a spreadsheet, and the table grows the rows and columns that
+        what was copied needs. The cells keep their own look -- a header
+        stays a header -- and the words are made readable on it. Returns
+        whether cells were pasted.
+        """
+
+        table = self.current_table()
+        if table is None:
+            return False
+        cursor = self.textCursor()
+        grid = self.copied_cells(mimedata, self.size_for_words_at(cursor))
+        if grid is None:
+            return False
+        if cursor.hasComplexSelection():
+            row, _rows, column, _columns = cursor.selectedTableCells()
+        else:
+            cell = table.cellAt(cursor)
+            row, column = cell.row(), cell.column()
+        rows, columns = len(grid), len(grid[0])
+
+        # One step to undo, table grown and cells filled
+        edit = QtGui.QTextCursor(self.document())
+        edit.beginEditBlock()
+        if row + rows > table.rows():
+            table.appendRows(row + rows - table.rows())
+        if column + columns > table.columns():
+            table.appendColumns(column + columns - table.columns())
+            self.spread_column_widths(table)
+        last = (row, column)
+        for down, line in enumerate(grid):
+            for across, fragment in enumerate(line):
+                at = (row + down, column + across)
+                cell = table.cellAt(*at)
+                if (cell.row(), cell.column()) != at:
+                    # Covered by a cell merged across it
+                    continue
+                words = cell.firstCursorPosition()
+                words.setPosition(cell.lastCursorPosition().position(),
+                                  QtGui.QTextCursor.MoveMode.KeepAnchor)
+                if fragment is None:
+                    words.removeSelectedText()
+                else:
+                    words.insertFragment(fragment)
+                self.words_readable_in(table.cellAt(*at))
+                last = at
+        edit.endEditBlock()
+        self.setTextCursor(table.cellAt(*last).lastCursorPosition())
+        return True
+
+    def copied_cells(self, mimedata, size):
+        """What is in each of the cells on the clipboard, as rows, fitted
+        to this size; None for an empty cell. None altogether when what
+        was copied is not cells: words, a single cell, or a table with
+        words around it go in as before."""
+
+        if mimedata.hasHtml():
+            fitted = self.fitted_fragment(mimedata.html(), size)
+            if fitted is None:
+                return None
+            copied = QtGui.QTextDocument()
+            copied.setDefaultFont(self.document().defaultFont())
+            QtGui.QTextCursor(copied).insertFragment(fitted)
+            return self.cells_of(copied)
+        if mimedata.hasText():
+            rows = tables.table_from_text(mimedata.text())
+            if rows and len(rows) * len(rows[0]) > 1:
+                return [[QtGui.QTextDocumentFragment.fromPlainText(words)
+                         if words else None for words in line]
+                        for line in rows]
+        return None
+
+    def cells_of(self, document):
+        """The cells of the one table a document holds and nothing else
+        besides, as rows of what is in each; None otherwise."""
+
+        found = [frame for frame in document.rootFrame().childFrames()
+                 if isinstance(frame, QtGui.QTextTable)]
+        if len(found) != 1:
+            return None
+        table = found[0]
+        if table.rows() * table.columns() < 2:
+            return None
+        block = document.begin()
+        while block.isValid():
+            if (QtGui.QTextCursor(block).currentTable() is None
+                    and block.text().strip()):
+                return None
+            block = block.next()
+        grid = []
+        for row in range(table.rows()):
+            line = []
+            for column in range(table.columns()):
+                cell = table.cellAt(row, column)
+                words = cell.firstCursorPosition()
+                words.setPosition(cell.lastCursorPosition().position(),
+                                  QtGui.QTextCursor.MoveMode.KeepAnchor)
+                if (cell.row(), cell.column()) != (row, column) \
+                        or not words.hasSelection():
+                    line.append(None)
+                else:
+                    line.append(words.selection())
+            grid.append(line)
+        return grid
+
+    def words_readable_in(self, cell):
+        """Make the words of a coloured cell readable on its colour."""
+
+        background = cell.format().background()
+        if background.style() == Qt.BrushStyle.NoBrush:
+            return
+        charformat = QtGui.QTextCharFormat()
+        charformat.setForeground(self.text_color_over(background.color()))
+        words = cell.firstCursorPosition()
+        words.setPosition(cell.lastCursorPosition().position(),
+                          QtGui.QTextCursor.MoveMode.KeepAnchor)
+        words.mergeCharFormat(charformat)
 
     def drawn_size(self, charformat):
         """The size, in points, words in this format are drawn at."""
