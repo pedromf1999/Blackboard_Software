@@ -7792,12 +7792,13 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         return lines
 
     def copy_key_press(self, event):
-        """Answer Copy and Cut while writing, when Qt's own would lose out.
+        """Answer Copy and Cut while writing.
 
         Qt hands other programs only the words typed: copying a task
         list from inside a note left its numbers and its title behind.
-        A stretch within one line has neither to lose, so that is still
-        left to Qt. Returns whether the key was answered here.
+        And a stretch within one line it handed over with an empty line
+        in front; see words_for_other_programs. Returns whether the key
+        was answered here: with nothing picked out, Qt has it.
         """
 
         cut = event.matches(QtGui.QKeySequence.StandardKey.Cut)
@@ -7848,11 +7849,11 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             return False
         if self.paste_into_cells(mimedata):
             return True
-        if not mimedata.hasHtml():
+        page = self.copied_page(mimedata)
+        if page is None:
             return False
         cursor = self.textCursor()
-        fragment = self.fitted_fragment(mimedata.html(),
-                                        self.size_for_words_at(cursor))
+        fragment = self.fitted_fragment(page, self.size_for_words_at(cursor))
         if fragment is None:
             return False
         cursor.insertFragment(fragment)
@@ -7921,8 +7922,9 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         was copied is not cells: words, a single cell, or a table with
         words around it go in as before."""
 
-        if mimedata.hasHtml():
-            fitted = self.fitted_fragment(mimedata.html(), size)
+        page = self.copied_page(mimedata)
+        if page is not None:
+            fitted = self.fitted_fragment(page, size)
             if fitted is None:
                 return None
             copied = QtGui.QTextDocument()
@@ -8050,6 +8052,21 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         cursor.mergeCharFormat(charformat)
         self.setTextCursor(cursor)
 
+    # What a note hands over for pasting into a note; see
+    # selection_for_other_programs
+    NOTE_FORMAT = 'application/x-blackboard-note'
+
+    def copied_page(self, mimedata):
+        """The HTML of what was copied, for pasting into a note: a note's
+        own, its tasks still tasks, when it came from one; None when
+        there is none."""
+
+        if mimedata.hasFormat(self.NOTE_FORMAT):
+            return bytes(mimedata.data(self.NOTE_FORMAT)).decode('utf-8')
+        if mimedata.hasHtml():
+            return mimedata.html()
+        return None
+
     def fitted_fragment(self, html, size):
         """What was copied, with its words brought to this size.
 
@@ -8125,7 +8142,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         with the words formatted as they are here and each task written
         out with its box and number in front. Picking out the whole
         note brings its title along, as copying it from the board does.
-        None for a stretch within one line.
+        Words within one line go as words; see words_for_other_programs.
         """
 
         cursor = self.textCursor()
@@ -8137,7 +8154,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
                  and cursor.selectionEnd() >= document.characterCount() - 1)
         first = document.findBlock(start)
         if not whole and first == document.findBlock(cursor.selectionEnd()):
-            return None
+            return self.words_for_other_programs(cursor)
 
         # Put straight into a document of its own: passed through HTML,
         # a list at the very top loses its first item's box
@@ -8159,13 +8176,56 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         mimedata = QtCore.QMimeData()
         lines = self.lines_for_other_programs(picked, count)
         mimedata.setText(passages([title, '\n'.join(lines)]))
+
+        def page_of(document):
+            page = document.toHtml()
+            if title:
+                body = page.find('>', page.find('<body')) + 1
+                page = (page[:body]
+                        + f'\n<p><b>{html.escape(title)}</b></p>'
+                        + page[body:])
+            return page
+
+        # For pasting into a note: its tasks still tasks. With the boxes
+        # written into the words for other programs, a task list pasted
+        # back came in as lines of "☐" with a stray one at the end
+        mimedata.setData(self.NOTE_FORMAT,
+                         QtCore.QByteArray(page_of(picked).encode('utf-8')))
         self.write_task_marks(picked, count)
+        mimedata.setHtml(page_of(picked))
+        return mimedata
+
+    def words_for_other_programs(self, cursor):
+        """Words picked out within one line: the words alone, as they
+        look, without the line's box, dash or number.
+
+        This was left to Qt, which starts a stretch of a line below the
+        top with an empty line, and hands the words over as the list
+        item or task the line is -- the plain words too began with an
+        empty line. Pasted on the empty task below a task list, the
+        words went onto a line of their own under an empty box.
+        """
+
+        picked = QtGui.QTextDocument()
+        picked.setDefaultFont(self.document().defaultFont())
+        QtGui.QTextCursor(picked).insertFragment(cursor.selection())
+        while picked.blockCount() > 1 and not picked.firstBlock().text():
+            QtGui.QTextCursor(picked).deleteChar()
+        line = picked.firstBlock()
+        if line.textList() is not None:
+            line.textList().remove(line)
+        fmt = line.blockFormat()
+        fmt.setMarker(self.NO_MARK)
+        fmt.setIndent(0)
+        fmt.setLeftMargin(0)
+        fmt.setTopMargin(0)
+        QtGui.QTextCursor(line).setBlockFormat(fmt)
         page = picked.toHtml()
-        if title:
-            body = page.find('>', page.find('<body')) + 1
-            page = (page[:body] + f'\n<p><b>{html.escape(title)}</b></p>'
-                    + page[body:])
+        mimedata = QtCore.QMimeData()
+        mimedata.setText(plain_words(cursor.selectedText()))
         mimedata.setHtml(page)
+        mimedata.setData(self.NOTE_FORMAT,
+                         QtCore.QByteArray(page.encode('utf-8')))
         return mimedata
 
     def write_task_marks(self, document, count=0):

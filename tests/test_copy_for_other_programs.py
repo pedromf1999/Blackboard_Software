@@ -279,11 +279,16 @@ def test_control_c_in_a_window_reaches_the_note(
 
 
 @patch('PyQt6.QtWidgets.QApplication.clipboard')
-def test_a_stretch_of_one_line_is_left_to_qt(clipboard_mock, view):
+def test_a_stretch_of_one_line_goes_as_its_words_alone(clipboard_mock, view):
+    # Left to Qt until 19.1, which started it with an empty line
     item = written_list(view)
     start = item.task_blocks(done=False)[0].position()
     pick(item, start + 1, start + 4)
-    assert item.copy_key_press(control(Qt.Key.Key_C)) is False
+    assert item.copy_key_press(control(Qt.Key.Key_C)) is True
+    [mimedata], _ = clipboard_mock.return_value.setMimeData.call_args
+    words = item.task_blocks(done=False)[0].text()[1:4]
+    assert mimedata.text() == words
+    assert '☐' not in mimedata.html()
 
 
 @patch('PyQt6.QtWidgets.QApplication.clipboard')

@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **19.0** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **19.1** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -691,6 +691,20 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 ## 8. Copiar e colar
 - Copiar texto para outros programas leva o título e as listas com as caixas
   (`[ ]`, `[x]`) e os números, como aparecem no quadro.
+- **Copiar e colar linhas de uma lista de tarefas** (19.1). Palavras de uma
+  linha (não a primeira) copiadas e coladas na caixa nova por baixo da
+  lista deixavam uma caixa vazia no meio: essa cópia era do Qt, que põe
+  uma linha vazia à frente (até no texto simples) e leva as palavras como
+  a tarefa que a linha é, que o Qt cola numa linha própria. Agora o
+  Blackboard copia ele também as palavras dentro de uma linha: só as
+  palavras, como se veem, sem linha vazia nem caixa
+  (`words_for_other_programs`), e coladas entram na linha onde está o
+  cursor. Linhas inteiras copiadas voltavam com o "☐" escrito nas
+  palavras (que é para outros programas) e uma linha "☐ " a mais: a cópia
+  leva agora também uma versão só para o Blackboard
+  (`application/x-blackboard-note`), com as tarefas como tarefas, que a
+  colagem numa nota prefere. Os outros programas recebem o mesmo que
+  antes.
 - Copiar uma imagem leva a descrição; copiar um grupo leva tudo o que tem.
 - Colar põe o que foi copiado onde está o rato.
 - **Imagens copiadas numa pasta** (18.9): Ctrl+C numa pasta do Windows (ou
