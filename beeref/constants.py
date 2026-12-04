@@ -29,7 +29,7 @@ APPNAME_FULL = f'{APPNAME} Reference Image Viewer'
 # 0.1 only when a release is published, so a version names a published
 # release; ordinary commits leave it alone. This is the only place it is
 # written down; pyproject.toml reads it from here.
-VERSION = '18.4'
+VERSION = '18.5'
 
 UPSTREAM_NAME = 'BeeRef'
 WEBSITE = 'https://github.com/rbreu/beeref'
