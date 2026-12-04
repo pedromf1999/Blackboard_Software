@@ -3629,6 +3629,15 @@ class BeeGraphicsView(MainControlsMixin,
             self.scene.paste_from_internal_clipboard(pos)
             return
 
+        # Files copied in a folder on the computer: the pictures, as
+        # dropping the same files brings in. The clipboard also names
+        # them in words, which came in as a note of their paths.
+        urls = clipboard.mimeData().urls()
+        if urls and all(url.isLocalFile() for url in urls):
+            self.do_insert_images(fileio.held_open(urls),
+                                  self.mapFromScene(pos))
+            return
+
         # A table before a picture: Excel puts a picture of the cells on
         # the clipboard beside the cells themselves, and whoever copied
         # cells wants the cells. A picture copied on its own comes with

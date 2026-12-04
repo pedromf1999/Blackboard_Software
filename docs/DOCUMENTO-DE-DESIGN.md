@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.8** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **18.9** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -693,6 +693,13 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   (`[ ]`, `[x]`) e os números, como aparecem no quadro.
 - Copiar uma imagem leva a descrição; copiar um grupo leva tudo o que tem.
 - Colar põe o que foi copiado onde está o rato.
+- **Imagens copiadas numa pasta** (18.9): Ctrl+C numa pasta do Windows (ou
+  do Finder) e Ctrl+V no quadro trazem as imagens, como arrastá-las. A
+  área de transferência leva os ficheiros e também os caminhos em texto,
+  e só o texto era lido: aparecia uma nota com os caminhos. Só ficheiros
+  do computador; um endereço copiado do browser continua a ser um link, e
+  caminhos escritos como texto continuam a dar uma nota. Colar dentro de
+  uma nota a escrever continua a pôr os caminhos como texto.
 - **O que se copia de dentro de um grupo volta do tamanho com que se via**
   (18.5). Um grupo aumenta, encolhe, roda e espelha o que tem dentro, e a
   cópia nasce fora de qualquer grupo com a escala e a posição próprias do
