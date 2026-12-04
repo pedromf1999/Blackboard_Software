@@ -829,8 +829,10 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   afastar ~35 ms; memória 400–560 MB.
 
 ## 11. Versões, instalação e os dois computadores
-- `VERSION` em `beeref/constants.py` sobe 0.1 em cada commit; o número no
-  Help → About identifica o commit exato.
+- `VERSION` em `beeref/constants.py` **só sobe 0.1 quando se publica**
+  (regra do dono desde 4 de dezembro de 2026), num commit feito logo antes
+  do `tools\release.ps1`: um número de versão é sempre uma versão
+  publicada. Até aí subia em cada commit.
 - `tools\release.ps1` verifica o estilo e os testes, compila com
   PyInstaller, faz `dist\Blackboard-<versão>.zip`, instala neste PC e marca a
   tag. Publicar é um passo à parte: `git push origin bvref --tags` e

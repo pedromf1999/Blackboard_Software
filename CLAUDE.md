@@ -33,8 +33,8 @@ launch and behave normally.
   `main` holds the untouched upstream code — do not commit to it.
 - Commit after each feature that works, with a short descriptive message.
   Do not batch several unrelated features into one commit.
-- **Every commit raises `VERSION` by one**, in the same commit as the change
-  itself. See "Versioning and releases" below.
+- **`VERSION` goes up only when publishing**, never per request or per
+  commit -- the owner's rule. See "Versioning and releases" below.
 - If a change breaks the app and cannot be fixed quickly, revert rather than
   layering fixes on top.
 
@@ -47,9 +47,12 @@ the newest installed version.
 **Version numbers.** `VERSION` in `beeref/constants.py` is the single source of
 truth; `pyproject.toml` reads it from there via `[tool.setuptools.dynamic]`, so
 the two can never drift. Blackboard numbers itself, starting at **3.6** —
-BeeRef's `0.3.x` numbering is gone and upstream releases are not tracked. Raise
-`VERSION` by one on every commit, so the number in Help → About identifies the
-exact commit a build came from.
+BeeRef's `0.3.x` numbering is gone and upstream releases are not tracked.
+**Raise `VERSION` by 0.1 only when publishing** -- in a commit of its own,
+with the design document's "Estado na versão" line, right before running the
+release script -- so a version number always means a published release.
+Ordinary commits leave it alone (the owner's rule since 4 December 2026;
+until then it went up on every commit).
 
 **Install location, and why it is fixed.** A `.blk` file records nothing about
 which version wrote it, and Windows does not remember which program created a
@@ -75,8 +78,8 @@ pulling one back is far more disruptive than checking first. Restart the
 previewer after every new commit: an already-open window is running the older
 code, which is a good way to have a fix judged as broken.
 
-**Cutting a release.** Commit first (the script refuses a dirty tree, so the
-version identifies exactly the released code), then:
+**Cutting a release.** Raise `VERSION` and commit first (the script refuses
+a dirty tree, so the version identifies exactly the released code), then:
 
     powershell -ExecutionPolicy Bypass -File tools\release.ps1
 
@@ -227,12 +230,13 @@ groups, layers -- are all done; new requests come from the owner, numbered.
 - For every change: implement; run `flake8 beeref tests` and the whole of
   `pytest tests`; add tests for what changed (for a bug, a test that fails
   without the fix -- check that it does); look at it in a real window with a
-  probe script and screenshots; raise `VERSION` by 0.1 and the baseline in
-  `tools/release.ps1` and here; commit, the message written to a file --
+  probe script and screenshots; raise the baseline in `tools/release.ps1`
+  and here (not `VERSION`); commit, the message written to a file --
   prose saying what changed and why, ending with the Co-Authored-By line;
   restart the previewer; report in Portuguese what changed, what to look
   at and any numbers measured; then wait.
-- Publish only when told ("publica"): `tools\release.ps1`, push with tags,
+- Publish only when told ("publica"): raise `VERSION` by 0.1 and the
+  design document's "Estado na versão", commit, `tools\release.ps1`, push with tags,
   `gh release create` with notes in Portuguese -- what changed in plain
   words, and how to install.
 - Reproduce a reported bug before fixing it, on a read-only copy of the
