@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **18.9** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **19.0** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -700,6 +700,17 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   do computador; um endereço copiado do browser continua a ser um link, e
   caminhos escritos como texto continuam a dar uma nota. Colar dentro de
   uma nota a escrever continua a pôr os caminhos como texto.
+- **Várias imagens com o quadro visto de longe** (19.0): as imagens novas
+  são arrumadas lado a lado (`arrange_optimal`, com o rpack), que conta em
+  números inteiros de 32 bits no Windows. Com o BVR001 visto inteiro, uma
+  imagem nova mede centenas de milhões de unidades; a arrumação rebentava
+  a meio, as imagens ficavam umas por cima das outras e o passo de
+  desfazer ficava aberto (tudo o que se fazia a seguir entrava nele, e o
+  quadro deixava de poder ficar "gravado"). Agora mede-se numa unidade
+  que deixa a maior em alguns milhares, arredondando para cima para nada
+  se sobrepor -- à escala habitual é a unidade do próprio quadro, e nada
+  muda. E o passo de desfazer fecha-se sempre, aconteça o que acontecer.
+  Valia para colar e para arrastar.
 - **O que se copia de dentro de um grupo volta do tamanho com que se via**
   (18.5). Um grupo aumenta, encolhe, roda e espelha o que tem dentro, e a
   cópia nasce fora de qualquer grupo com a escala e a posição próprias do

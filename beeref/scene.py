@@ -570,6 +570,10 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                                   [r['item'] for r in rects],
                                   positions))
 
+    # The most whole units the packing measures the largest item in; see
+    # arrange_optimal
+    PACK_RESOLUTION = 10000
+
     def arrange_optimal(self):
         self.cancel_active_modes()
 
@@ -579,11 +583,22 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
         gap = self.settings.valueOrDefault('Items/arrange_gap')
 
+        # rpack counts in whole numbers that have to fit in 32 bits on
+        # Windows. Pictures brought in with a big board seen whole are
+        # hundreds of millions of units across, and packing them failed
+        # half way, leaving them on top of each other and the step of
+        # undo open. So they are measured in a unit that keeps the
+        # largest to some thousands -- rounded up, so nothing overlaps --
+        # which at the sizes a board is usually seen at is the board's.
+        largest = max(max(rect.width(), rect.height())
+                      for rect in (self.itemsBoundingRect(items=[item])
+                                   for item in items)) + gap
+        unit = max(1, largest / self.PACK_RESOLUTION)
         sizes = []
         for item in items:
             rect = self.itemsBoundingRect(items=[item])
-            sizes.append((round(rect.width() + gap),
-                          round(rect.height() + gap)))
+            sizes.append((math.ceil(round(rect.width() + gap) / unit),
+                          math.ceil(round(rect.height() + gap) / unit)))
 
         # The minimal area the items need if they could be packed optimally;
         # we use this as a starting shape for the packing algorithm
@@ -602,8 +617,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         # not (0, 0)
         center = self.get_selection_center()
         bounds = rpack.bbox_size(sizes, positions)
-        diff = center - QtCore.QPointF(bounds[0]/2, bounds[1]/2)
-        positions = [QtCore.QPointF(*pos) + diff for pos in positions]
+        diff = center - QtCore.QPointF(bounds[0]/2, bounds[1]/2) * unit
+        positions = [QtCore.QPointF(x * unit, y * unit) + diff
+                     for x, y in positions]
 
         self.undo_stack.push(commands.ArrangeItems(self, items, positions))
 

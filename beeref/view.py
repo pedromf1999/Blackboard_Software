@@ -3478,15 +3478,21 @@ class BeeGraphicsView(MainControlsMixin,
                 'Problem loading images',
                 msg + IMG_LOADING_ERROR_MSG + errornames)
         self.scene.add_queued_items()
-        self.scene.arrange_default()
-        # Laid out first, so that the box of the group they go into
-        # grows round where they finally sit. The new pictures are the
-        # ones selected: everything else was let go before they came.
-        pos = getattr(self, 'insert_images_pos', None)
-        if pos is not None:
-            self.scene.put_in_group_at(
-                self.scene.selectedItems(user_only=True), pos)
-        self.undo_stack.endMacro()
+        try:
+            self.scene.arrange_default()
+            # Laid out first, so that the box of the group they go into
+            # grows round where they finally sit. The new pictures are
+            # the ones selected: everything else was let go before they
+            # came.
+            pos = getattr(self, 'insert_images_pos', None)
+            if pos is not None:
+                self.scene.put_in_group_at(
+                    self.scene.selectedItems(user_only=True), pos)
+        finally:
+            # Whatever went wrong, the step of undo the pictures came in
+            # as is closed: left open, every step after it went in too,
+            # and the board could no longer be marked as saved
+            self.undo_stack.endMacro()
         if new_scene:
             self.on_action_fit_scene()
 
