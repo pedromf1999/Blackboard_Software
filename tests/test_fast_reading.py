@@ -127,9 +127,9 @@ def test_it_is_off_to_begin_with(view):
 
 def test_turning_it_on_draws_notes_in_the_font(view):
     item = note(view)
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert families(item) == {SHOWN}
-    view.on_action_bold_word_starts(False)
+    view.on_action_fast_reading(False)
     assert families(item) == {(reading.NOTE_FONT,)}
 
 
@@ -137,7 +137,7 @@ def test_notes_on_every_page_follow(view):
     first = note(view)
     view.on_action_new_sheet()
     second = note(view)
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert families(first) == {SHOWN}
     assert families(second) == {SHOWN}
 
@@ -147,7 +147,7 @@ def test_nothing_moves(view):
                 'note, to see that they break in the same places', 120)
     lines = item.document().lineCount()
     size = item.document().size()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert item.document().lineCount() == lines
     assert item.document().size().height() == size.height()
 
@@ -159,7 +159,7 @@ def test_another_font_is_left_alone(view):
     cursor.setPosition(3, QtGui.QTextCursor.MoveMode.KeepAnchor)
     item.setTextCursor(cursor)
     item.apply_font_family('Ranade')
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert families(item) == {('Ranade',), SHOWN}
 
 
@@ -174,10 +174,10 @@ def test_words_named_by_a_list_follow_if_drawn_in_the_note_font(view):
     charformat.setFontFamilies(web)
     cursor.mergeCharFormat(charformat)
     before = item.toHtml()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert families(item) == {tuple([reading.READING_FONT] + web)}
     assert item.toHtml() == before
-    view.on_action_bold_word_starts(False)
+    view.on_action_fast_reading(False)
     assert families(item) == {tuple(web)}
 
 
@@ -185,28 +185,28 @@ def test_words_in_a_font_this_computer_lacks_are_left_alone(view):
     # Drawn in whatever stands in for it, which is not the note font
     item = note(view, 'odd font')
     item.apply_font_family('A Font Nobody Has')
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert families(item) == {('A Font Nobody Has',)}
 
 
 def test_turning_it_off_gives_back_exactly_what_was_there(view):
     item = note(view, 'one\n\nthree')
     before = super(BeeTextItem, item).toHtml()
-    view.on_action_bold_word_starts(True)
-    view.on_action_bold_word_starts(False)
+    view.on_action_fast_reading(True)
+    view.on_action_fast_reading(False)
     assert super(BeeTextItem, item).toHtml() == before
 
 
 def test_words_that_name_the_font_are_not_rewritten(view):
     item = note(view, "the 'Blackboard Reading' font")
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert "'Blackboard Reading' font" in item.toHtml()
     assert item.toPlainText() == "the 'Blackboard Reading' font"
 
 
 def test_an_empty_line_follows_too(view):
     item = note(view, 'one\n\nthree')
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     empty = item.document().findBlockByNumber(1)
     assert tuple(empty.charFormat().fontFamilies()) == SHOWN
 
@@ -216,7 +216,7 @@ def test_an_empty_line_follows_too(view):
 def test_what_is_saved_is_the_same_either_way(view):
     item = note(view)
     before = item.get_extra_save_data()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     after = item.get_extra_save_data()
     assert after == before
     assert reading.READING_FONT not in after['html']
@@ -225,14 +225,14 @@ def test_what_is_saved_is_the_same_either_way(view):
 def test_turning_it_on_is_not_a_change_to_the_board(view):
     note(view)
     view.undo_stack.setClean()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert view.undo_stack.isClean()
     assert view.undo_stack.count() == 0
 
 
 def test_copying_out_names_the_note_font(view):
     item = note(view, 'first line\nsecond line')
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item.enter_edit_mode()
     cursor = item.textCursor()
     cursor.select(QtGui.QTextCursor.SelectionType.Document)
@@ -252,7 +252,7 @@ def test_copying_out_names_the_note_font(view):
 # What comes into a note while it is on
 
 def test_a_new_note_is_drawn_in_it(view):
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item = note(view)
     assert families(item) == {SHOWN}
     assert BeeTextItem('fresh').font().family() == reading.READING_FONT
@@ -261,7 +261,7 @@ def test_a_new_note_is_drawn_in_it(view):
 def test_text_put_back_by_undo_is_drawn_in_it(view):
     item = note(view, 'before')
     old = item.toHtml()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item.setHtml(old)
     assert families(item) == {SHOWN}
 
@@ -269,7 +269,7 @@ def test_text_put_back_by_undo_is_drawn_in_it(view):
 def test_pasted_words_are_drawn_in_it(view):
     source = note(view, 'pasted words')
     page = source.toHtml()
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item = note(view, 'here: ')
     item.enter_edit_mode()
     cursor = item.textCursor()
@@ -283,7 +283,7 @@ def test_pasted_words_are_drawn_in_it(view):
 
 
 def test_undoing_a_paste_takes_the_font_back_with_it(view):
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item = note(view, 'here: ')
     item.enter_edit_mode()
     cursor = item.textCursor()
@@ -298,7 +298,7 @@ def test_undoing_a_paste_takes_the_font_back_with_it(view):
 
 
 def test_switching_back_to_the_note_font_keeps_it_on(view):
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     item = note(view, 'one two')
     item.apply_font_family('Ranade')
     item.apply_font_family(reading.NOTE_FONT)
@@ -313,23 +313,24 @@ def test_captions_are_drawn_in_it(view):
     item.caption = 'a picture of a chair'
     view.scene.addItem(item)
     assert item.caption_font().family() == reading.NOTE_FONT
-    view.on_action_bold_word_starts(True)
+    view.on_action_fast_reading(True)
     assert item.caption_font().family() == reading.READING_FONT
 
 
 # The menu
 
 def test_the_menu_entry_has_a_shortcut_and_is_remembered():
-    action = actions['bold_word_starts']
+    action = actions['fast_reading']
+    assert action.text == 'Fast &Reading'
     assert action.checkable is True
     assert action.shortcuts == ['Ctrl+Shift+B']
-    assert action.settings == 'View/bold_word_starts'
+    assert action.settings == 'View/fast_reading'
 
 
 def test_the_menu_entry_turns_it_on_and_remembers(main_window, settings):
-    action = actions['bold_word_starts'].qaction
+    action = actions['fast_reading'].qaction
     action.setChecked(True)
     assert reading.is_on() is True
-    assert settings.value('View/bold_word_starts', type=bool) is True
+    assert settings.value('View/fast_reading', type=bool) is True
     action.setChecked(False)
     assert reading.is_on() is False

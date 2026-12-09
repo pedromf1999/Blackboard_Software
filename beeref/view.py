@@ -846,7 +846,7 @@ class BeeGraphicsView(MainControlsMixin,
         self.show_grid = checked
         self.viewport().update()
 
-    def on_action_bold_word_starts(self, checked):
+    def on_action_fast_reading(self, checked):
         """Draw the start of every word in bold, in the notes and the
         captions of every page, or stop.
 

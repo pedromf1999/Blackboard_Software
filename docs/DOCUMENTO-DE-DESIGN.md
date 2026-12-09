@@ -512,7 +512,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   (passa suavemente entre níveis). Cor, tamanho e estilo nas definições.
 - Cor do quadro configurável. Ecrã inteiro (F11), sempre por cima, mover a
   janela (Ctrl+M), esconder menu e barra de título.
-- **Início das palavras a negrito** (18.6). View → Bold Word Starts
+- **Fast Reading: início das palavras a negrito** (18.6). View → Fast Reading
   (Ctrl+Shift+B) põe a negrito as primeiras letras de cada palavra, no
   estilo da leitura biónica.
   - **Onde se aplica:** às notas, tarefas, tabelas e descrições das
@@ -915,7 +915,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 | `beeref/selection.py` | Pegas, redimensionar, rodar, esticar, contorno de seleção |
 | `beeref/imagecache.py` | Imagens comprimidas e abertas ao tamanho visto |
 | `beeref/spelling.py` e `beeref/assets/spelling/` | Ortografia: dicionários, sugestões, erros comuns |
-| `beeref/reading.py` e `tools/make_reading_font.py` | Início das palavras a negrito: a letra que o faz, e quando as notas são desenhadas nela |
+| `beeref/reading.py` e `tools/make_reading_font.py` | Fast Reading: a letra que põe o início das palavras a negrito, e quando as notas são desenhadas nela |
 | `beeref/nowplaying.py` e `beeref/widgets/spotify_player.py` | Leitor do Spotify: o que toca no computador e os botões; a janela dele |
 | `beeref/commands.py` | Os passos de desfazer/refazer |
 | `beeref/actions/` | Menus, atalhos e o que cada um chama |
@@ -947,7 +947,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 | Ctrl+P / Ctrl+Shift+P | Afixar nota / recolher separador Pins |
 | Ctrl+J / Ctrl+L | Painel de camadas / legenda |
 | Ctrl+Shift+M | Leitor do Spotify |
-| Ctrl+Shift+B | Início das palavras a negrito |
+| Ctrl+Shift+B | Fast Reading (início das palavras a negrito) |
 | Shift+G | Encaixe na grelha |
 | Shift + arrastar | Encaixar noutro elemento |
 | Alt + arrastar | Tirar um elemento do grupo |
