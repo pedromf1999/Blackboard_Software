@@ -4,5 +4,7 @@
 -r build.txt
 
 flake8==7.0.0
+# Only for tools/make_reading_font.py; the application does not need it
+fonttools==4.69.1
 pybadges==3.0.1
 yamllint==1.35.1

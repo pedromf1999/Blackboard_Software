@@ -76,8 +76,9 @@ class BeeAssets:
             self.STAND_IN_FONT in families
             and self.stand_in_where_missing(self.NOTE_FONT))
         # The stand-in is never a choice of its own: it is only ever
-        # seen as the font it stands in for
-        offered = sorted(families - {self.STAND_IN_FONT})
+        # seen as the font it stands in for. Nor is the font for word
+        # starts in bold, which is only seen in place of the note font.
+        offered = sorted(families - {self.STAND_IN_FONT, self.READING_FONT})
         if not offered:
             logger.warning('No bundled fonts loaded; using the default font')
             return None
@@ -95,6 +96,9 @@ class BeeAssets:
     NOTE_FONT = 'Segoe UI'
     NOTE_FONT_SIZE = 9
     STAND_IN_FONT = 'Blackboard Sans'
+    # The note font again, with the start of every word in bold; see
+    # reading.py and tools/make_reading_font.py
+    READING_FONT = 'Blackboard Reading'
 
     def stand_in_where_missing(self, family):
         """Draw the stand-in wherever a font that is not installed is

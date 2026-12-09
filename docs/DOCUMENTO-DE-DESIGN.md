@@ -512,6 +512,34 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   (passa suavemente entre níveis). Cor, tamanho e estilo nas definições.
 - Cor do quadro configurável. Ecrã inteiro (F11), sempre por cima, mover a
   janela (Ctrl+M), esconder menu e barra de título.
+- **Início das palavras a negrito** (18.6). View → Bold Word Starts
+  (Ctrl+Shift+B) põe a negrito as primeiras letras de cada palavra, no
+  estilo da leitura biónica.
+  - **Onde se aplica:** às notas, tarefas, tabelas e descrições das
+    imagens, em todas as páginas e em todos os quadros. Fica lembrado
+    neste computador e não faz parte do quadro.
+  - **Quantas letras ficam a negrito:** 1 nas palavras até 3 letras, e
+    depois cerca de metade (4 → 2, 5–6 → 3, 7–8 → 4, 9–10 → 5, 11 ou mais
+    → 6).
+  - **Fica de fora:** os títulos (em Ranade, já a negrito), o texto em
+    Ranade e o texto numa letra que o computador não tem. O texto que já
+    está a negrito fica igual.
+  - **Nada mexe:** as letras a negrito ocupam a largura das normais, por
+    isso as linhas partem nos mesmos sítios. Medido nas 139 notas do
+    BVR001: nenhuma mudou de linhas nem de altura; as notas sem largura
+    fixa mudam até 1,8 px, por causa do kerning da Segoe UI.
+  - **Rapidez:** ligar leva 77 ms e desligar 36 ms.
+  - **Como funciona:** não se formata nada. As notas passam a ser
+    desenhadas numa letra própria, a **Blackboard Reading**, que faz isto
+    sozinha: é a Blackboard Sans com uma gémea a negrito de cada letra, e
+    uma regra OpenType (`calt`) que troca as primeiras letras de cada
+    palavra pelas gémeas. É gerada por `tools/make_reading_font.py`, com o
+    fontTools, que só serve a essa ferramenta.
+  - **O ficheiro não muda:** as notas dizem em que letra cada pedaço está
+    escrito. Ligar põe "Blackboard Reading" à frente dessa lista, em cada
+    pedaço desenhado na letra das notas, e desligar tira-o. Tudo o que sai
+    de uma nota (gravar, desfazer, copiar) sai sem ele, por isso o ficheiro
+    é igual com e sem negrito (`reading.py`).
 - **Ecrã de boas-vindas** com os quadros recentes; cartão de atalhos ao
   arrancar (F1 para voltar a ver).
 
@@ -887,6 +915,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 | `beeref/selection.py` | Pegas, redimensionar, rodar, esticar, contorno de seleção |
 | `beeref/imagecache.py` | Imagens comprimidas e abertas ao tamanho visto |
 | `beeref/spelling.py` e `beeref/assets/spelling/` | Ortografia: dicionários, sugestões, erros comuns |
+| `beeref/reading.py` e `tools/make_reading_font.py` | Início das palavras a negrito: a letra que o faz, e quando as notas são desenhadas nela |
 | `beeref/nowplaying.py` e `beeref/widgets/spotify_player.py` | Leitor do Spotify: o que toca no computador e os botões; a janela dele |
 | `beeref/commands.py` | Os passos de desfazer/refazer |
 | `beeref/actions/` | Menus, atalhos e o que cada um chama |
@@ -918,6 +947,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 | Ctrl+P / Ctrl+Shift+P | Afixar nota / recolher separador Pins |
 | Ctrl+J / Ctrl+L | Painel de camadas / legenda |
 | Ctrl+Shift+M | Leitor do Spotify |
+| Ctrl+Shift+B | Início das palavras a negrito |
 | Shift+G | Encaixe na grelha |
 | Shift + arrastar | Encaixar noutro elemento |
 | Alt + arrastar | Tirar um elemento do grupo |
@@ -942,6 +972,16 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **A letra de uma nota está em cada pedaço de texto, não na nota**
+  (18.6). Uma nota aberta de um ficheiro tem "Segoe UI" escrito em cada
+  pedaço (o `setHtml` do Qt põe lá o que vem no `<body>`), por isso mudar
+  a letra da nota (`setDefaultFont`) não muda nada do que se vê. Para
+  desenhar as notas noutra letra é preciso mudar pedaço a pedaço,
+  incluindo o formato de cada linha, que é tudo o que uma linha vazia
+  tem.
+- **Uma letra que o computador não tem é desenhada em Tahoma**, e não na
+  letra do programa. Para saber em que letra um texto aparece mesmo,
+  pergunta-se ao `QFontInfo`, e não ao nome que o texto traz.
 - **O tamanho de uma linha vazia está noutro sítio** (18.5). O Qt guarda o
   formato de uma linha vazia no separador do parágrafo, não em letras: os
   "runs" de `text_runs` não o apanham, e um `mergeCharFormat` que começa no

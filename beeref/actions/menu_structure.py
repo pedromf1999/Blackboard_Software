@@ -78,6 +78,7 @@ menu_structure = [
             'show_layers',
             'show_legend',
             'show_spotify',
+            'bold_word_starts',
             MENU_SEPARATOR,
             'fullscreen',
             'always_on_top',

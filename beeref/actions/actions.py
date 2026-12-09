@@ -745,6 +745,16 @@ actions = ActionList([
         callback='on_action_show_spotify',
     ),
     Action(
+        id='bold_word_starts',
+        text='&Bold Word Starts',
+        shortcuts=['Ctrl+Shift+B'],
+        checkable=True,
+        # Remembered: it is a way of reading, kept from one day to the
+        # next, and never part of a board
+        settings='View/bold_word_starts',
+        callback='on_action_bold_word_starts',
+    ),
+    Action(
         id='show_grid',
         text='Show &Grid',
         checkable=True,

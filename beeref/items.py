@@ -30,7 +30,7 @@ import re
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from beeref import commands, imagecache, link_preview, tables
+from beeref import commands, imagecache, link_preview, reading, tables
 from beeref.assets import BeeAssets
 from beeref.config import BeeSettings
 from beeref.constants import COLORS, CORNER_RADIUS
@@ -2792,6 +2792,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         """
 
         font = QtGui.QFont(QtWidgets.QApplication.font())
+        font.setFamilies(reading.shown_families(font.family()))
         font.setPointSizeF(self.caption_size())
         # Left as the interface font has it. A group's title asks for
         # vertical hinting to stop it trembling as the board is zoomed;
@@ -4615,6 +4616,18 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             self._title_size = self.title_size_from_text()
         if pin:
             self.set_pin(pin)
+        self.follow_reading_font()
+
+    def follow_reading_font(self):
+        """Draw the words with word starts in bold, or not, as the View
+        menu has it; see reading.py. Says whether anything changed."""
+
+        return reading.follow(self.document(), editing=self.edit_mode)
+
+    def toHtml(self):
+        # Kept naming the font the words were written in, whichever one
+        # they are drawn in: this is what is saved, undone and copied
+        return reading.stored_html(super().toHtml())
 
     def get_text_font(self):
         """The font new text is written in: the interface font.
@@ -4659,7 +4672,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
 
     def apply_font_family(self, family):
         charformat = QtGui.QTextCharFormat()
-        charformat.setFontFamilies([family])
+        charformat.setFontFamilies(reading.shown_families(family))
         self.apply_char_format(charformat)
 
     @classmethod
@@ -6520,6 +6533,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         super().setHtml(html)
         if hasattr(self, 'tasks_collapsed'):
             self.refresh_tasks()
+        reading.follow(self.document())
 
     def make_tasks(self, on):
         """Put a box on the lines being written, or take it off.
@@ -7848,6 +7862,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         if mimedata is None:
             return False
         if self.paste_into_cells(mimedata):
+            self.follow_reading_font()
             return True
         page = self.copied_page(mimedata)
         if page is None:
@@ -7858,6 +7873,8 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             return False
         cursor.insertFragment(fragment)
         self.setTextCursor(cursor)
+        # Words come in naming the font they were written in
+        self.follow_reading_font()
         return True
 
     def paste_into_cells(self, mimedata):
@@ -8178,7 +8195,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         mimedata.setText(passages([title, '\n'.join(lines)]))
 
         def page_of(document):
-            page = document.toHtml()
+            page = reading.stored_html(document.toHtml())
             if title:
                 body = page.find('>', page.find('<body')) + 1
                 page = (page[:body]
@@ -8220,7 +8237,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         fmt.setLeftMargin(0)
         fmt.setTopMargin(0)
         QtGui.QTextCursor(line).setBlockFormat(fmt)
-        page = picked.toHtml()
+        page = reading.stored_html(picked.toHtml())
         mimedata = QtCore.QMimeData()
         mimedata.setText(plain_words(cursor.selectedText()))
         mimedata.setHtml(page)

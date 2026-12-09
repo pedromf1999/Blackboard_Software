@@ -25,7 +25,7 @@ from PyQt6.QtCore import Qt
 
 from beeref.assets import BeeAssets
 from beeref.actions import ActionsMixin, actions
-from beeref import commands, imagecache
+from beeref import commands, imagecache, reading
 from beeref.config import (
     CommandlineArgs, BeeSettings, KeyboardSettings, settings_events)
 from beeref import constants
@@ -845,6 +845,24 @@ class BeeGraphicsView(MainControlsMixin,
     def on_action_show_grid(self, checked):
         self.show_grid = checked
         self.viewport().update()
+
+    def on_action_bold_word_starts(self, checked):
+        """Draw the start of every word in bold, in the notes and the
+        captions of every page, or stop.
+
+        Only how the words are drawn changes, and not how wide they
+        are: nothing moves, and nothing is saved differently.
+        """
+
+        reading.set_on(checked)
+        for sheet in self.sheets:
+            for item in sheet.scene.items():
+                if isinstance(item, BeeTextItem):
+                    item.follow_reading_font()
+                    # Kept drawn as it was; see SelectableMixin
+                    item.update()
+                elif isinstance(item, BeePixmapItem) and item.caption:
+                    item.band_text_changed()
 
     def on_action_snap_to_grid(self, checked):
         """Have what is moved or sized land on the grid, or not."""
