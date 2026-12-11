@@ -34,6 +34,24 @@ logger = logging.getLogger(__name__)
 SELECT_COLOR = QtGui.QColor(*COLORS['Scene:Selection'])
 
 
+def keep_stamps_upright(item):
+    """Set the stamps on an item, and on what it holds, upright again.
+
+    Qt says nothing to an item when what holds it is turned, flipped or
+    sized, so what holds the stamps has to see to them. A board that
+    has never had a stamp does not look.
+    """
+
+    scene = item.scene()
+    if scene is not None and not getattr(scene, 'uses_stamps', True):
+        return
+    for child in item.childItems():
+        if hasattr(child, 'stand_upright'):
+            child.stand_upright()
+        else:
+            keep_stamps_upright(child)
+
+
 def with_anchor(func):
     """Decorator that adds an anchor parameter to transform operations.
 
@@ -1043,6 +1061,12 @@ class SelectableMixin(BaseItemMixin):
         QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged,
         QGraphicsItem.GraphicsItemChange.ItemScaleHasChanged,
         QGraphicsItem.GraphicsItemChange.ItemRotationHasChanged)
+    # What can turn, flip, stretch or size the stamps on an item
+    TURNING_CHANGES = (
+        QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged,
+        QGraphicsItem.GraphicsItemChange.ItemScaleHasChanged,
+        QGraphicsItem.GraphicsItemChange.ItemRotationHasChanged,
+        QGraphicsItem.GraphicsItemChange.ItemParentHasChanged)
 
     def board_extent_changed(self):
         """Tell the board how far it reaches has to be measured again.
@@ -1061,6 +1085,8 @@ class SelectableMixin(BaseItemMixin):
             self.board_extent_changed()
             # A line fastened to this item has to come along
             self.scene().follow_moved_item(self)
+        if change in self.TURNING_CHANGES:
+            keep_stamps_upright(self)
         if change == QGraphicsItem.GraphicsItemChange.ItemParentHasChanged:
             # In or out of a group: what stands on the board itself
             self.board_extent_changed()

@@ -37,8 +37,9 @@ from beeref.fileio.ondisk import BoardOnDisk, looks, new_mark
 from beeref.fileio.export import exporter_registry, ImagesToDirectoryExporter
 from beeref import widgets
 from beeref.items import (
-    BeeDrawItem, BeeGroupItem, BeePixmapItem, BeeTextItem,
-    in_reading_order, passages, without_pointless_alpha)
+    BeeDrawItem, BeeGroupItem, BeePixmapItem, BeeStampItem, BeeTextItem,
+    in_reading_order, is_stamp, passages, size_on_board, stamp_picture,
+    stamps_on, without_pointless_alpha)
 from beeref.main_controls import MainControlsMixin
 from beeref.sheets import SheetBook
 from beeref.spelling import speller
@@ -243,9 +244,14 @@ class BeeGraphicsView(MainControlsMixin,
         self.text_search_index = -1
         # 'all', 'pinned' or 'board'; see in_text_search_scope
         self.text_search_scope = 'all'
+        # The kind of stamp looked for, 'any' for any of them, or None
+        # for no stamp; see stamp_search_matches
+        self.text_search_stamp = None
 
         # Drawing tools
         self.draw_tool = None
+        # The words of the text stamp, as last asked for
+        self.stamp_text = ''
         self.drawing_item = None
         self.drawing_points = []
         self.draw_color = QtGui.QColor(*BeeDrawItem.DEFAULT_COLOR)
@@ -2153,12 +2159,61 @@ class BeeGraphicsView(MainControlsMixin,
         carrying on from wherever the last word had got to.
         """
 
-        if not query:
+        if not query and self.text_search_stamp is None:
             return
         if query != self.text_search_query:
             self.text_search_query = query
             self.text_search_index = -1
         self.find_next_text_match(step)
+
+    def set_text_search_stamp(self, kind):
+        """Find only what carries a stamp of this kind, 'any' for any
+        stamp, or None to find by words alone.
+
+        Others are found then, so the search starts again from the
+        first of them, straight away if the bar has something to look
+        for, as with the scope.
+        """
+
+        if kind == self.text_search_stamp:
+            return
+        logger.debug(f'Searching for stamp {kind}')
+        self.text_search_stamp = kind
+        self.text_search_index = -1
+        if not self.find_bar.isHidden() and self.find_bar.can_search():
+            self.find_from_bar(self.find_bar.input.text())
+
+    def carries_stamp(self, item, kind):
+        """Whether an item has a stamp of this kind on it, or any
+        stamp for 'any'."""
+
+        return any(kind == 'any' or stamp.kind == kind
+                   for stamp in stamps_on(item))
+
+    def says_in_words(self, item, query):
+        """Whether the item's own words hold the query."""
+
+        return (hasattr(item, 'search_text')
+                and query in item.search_text().lower())
+
+    def says(self, item, query):
+        """Whether the item holds the query: in its own words, or in
+        the words of a text stamp on it."""
+
+        return self.says_in_words(item, query) or any(
+            query in stamp.text.lower() for stamp in stamps_on(item))
+
+    def text_search_description(self):
+        """What is being looked for, as a notification says it."""
+
+        words = (f'"{self.text_search_query}"' if self.text_search_query
+                 else '')
+        kind = self.text_search_stamp
+        if kind is None:
+            return words
+        stamp = ('any stamp' if kind == 'any' else
+                 f'the {BeeStampItem.NAMES[kind].lower()} stamp')
+        return f'{words} with {stamp}' if words else f'with {stamp}'
 
     def set_text_search_scope(self, scope):
         """Look everywhere, only in what is pinned, or only on the board.
@@ -2211,9 +2266,9 @@ class BeeGraphicsView(MainControlsMixin,
     def on_action_find_next(self):
         # With the bar open, the word to look for is the one in it, even
         # if it was typed and not yet looked for
-        if not self.find_bar.isHidden() and self.find_bar.input.text():
+        if not self.find_bar.isHidden() and self.find_bar.can_search():
             self.find_from_bar(self.find_bar.input.text())
-        elif self.text_search_query:
+        elif self.text_search_query or self.text_search_stamp is not None:
             self.find_next_text_match()
         else:
             self.on_action_find_text()
@@ -2226,13 +2281,19 @@ class BeeGraphicsView(MainControlsMixin,
         of it is looked through -- unless the search is kept to what is
         pinned, or to what is not. Ordered top to bottom so that cycling
         through them is predictable.
+
+        The words of a text stamp are the words of what it is on. With
+        a stamp chosen, only what carries one is found, and with nothing
+        typed, all of it.
         """
 
         query = self.text_search_query.lower()
+        kind = self.text_search_stamp
         matches = [item for item in self.scene.items()
-                   if hasattr(item, 'search_text')
+                   if hasattr(item, 'save_id') and not is_stamp(item)
                    and self.in_text_search_scope(item)
-                   and query in item.search_text().lower()]
+                   and (kind is None or self.carries_stamp(item, kind))
+                   and (not query or self.says(item, query))]
         return sorted(
             matches,
             key=lambda item: (item.sceneBoundingRect().top(),
@@ -2254,10 +2315,14 @@ class BeeGraphicsView(MainControlsMixin,
             self.text_search_index = -1
             if bar_open:
                 self.find_bar.show_count(-1, 0)
-            else:
+            elif self.text_search_stamp is None:
                 widgets.BeeNotification(
                     self,
                     f'No text matching "{self.text_search_query}"{scope}')
+            else:
+                widgets.BeeNotification(
+                    self,
+                    f'Nothing {self.text_search_description()}{scope}')
             return
 
         if self.text_search_index < 0 and step < 0:
@@ -2288,14 +2353,19 @@ class BeeGraphicsView(MainControlsMixin,
                     self.mapFromScene(word).boundingRect())
         else:
             item.setSelected(True)
-            self.zoom_to_match(item)
+            query = self.text_search_query.lower()
+            if query and self.says_in_words(item, query):
+                self.zoom_to_match(item)
+            else:
+                # Found by a stamp: what it is on is what to see
+                self.zoom_to_stamped(item)
         if bar_open:
             self.find_bar.show_count(self.text_search_index, len(matches))
         else:
             widgets.BeeNotification(
                 self,
                 f'Match {self.text_search_index + 1} of {len(matches)}'
-                f' for "{self.text_search_query}"{scope}'
+                f' for {self.text_search_description()}{scope}'
                 ' -- F3 to cycle through')
 
     def remember_before_search(self):
@@ -2337,6 +2407,23 @@ class BeeGraphicsView(MainControlsMixin,
             if item.scene() is self.scene:
                 item.setSelected(True)
         self.find_bar.update_back()
+
+    def zoom_to_stamped(self, item):
+        """Bring a stamped item into sight whole, with its stamps."""
+
+        rect = item.sceneBoundingRect()
+        for stamp in stamps_on(item):
+            rect = rect.united(stamp.sceneBoundingRect())
+        view = self.viewport().rect()
+        if view.isEmpty() or rect.isEmpty():
+            self.centerOn(rect.center())
+            return
+        scale = min(view.width() * self.MATCH_MOST_OF_WINDOW / rect.width(),
+                    view.height() * self.MATCH_MOST_OF_WINDOW
+                    / rect.height())
+        box = QtCore.QRectF(0, 0, view.width() / scale, view.height() / scale)
+        box.moveCenter(rect.center())
+        self.fit_rect(box)
 
     def zoom_to_match(self, item):
         """Go to the word itself, not merely to the note holding it.
@@ -2661,6 +2748,82 @@ class BeeGraphicsView(MainControlsMixin,
             self.new_task_list_at(pos)
         else:
             self.new_table_at(pos)
+
+    def stamp_kind(self):
+        """The kind of stamp the tool in use puts down, or None."""
+
+        if self.draw_tool not in constants.STAMP_TOOLS:
+            return None
+        return self.draw_tool[len(constants.STAMP_TOOL_PREFIX):]
+
+    def stamp_cursor(self):
+        """The stamp itself, pointing at its middle, where it goes.
+
+        Words are too many to read at the size of a cursor beyond a
+        few letters; a longer text stamp shows as Aa.
+        """
+
+        kind = self.stamp_kind()
+        text = self.stamp_text if len(self.stamp_text) <= 3 else 'Aa'
+        picture = stamp_picture(kind, text, pixels=32)
+        return QtGui.QCursor(picture, 16, 16)
+
+    def on_stamp_button(self, kind):
+        """A stamp on the strip of stamps: the tool that puts it down.
+
+        The text stamp asks for its words first, offering the last ones,
+        and stays put if none are given.
+        """
+
+        if kind == BeeStampItem.TEXT:
+            text = self.ask_stamp_text()
+            if not text:
+                if hasattr(self, 'draw_toolbar'):
+                    self.draw_toolbar.update_checked(self.draw_tool)
+                return
+            self.stamp_text = text
+        self.set_draw_tool(constants.STAMP_TOOL_PREFIX + kind)
+
+    def ask_stamp_text(self):
+        """The words for a text stamp, or '' if none were given."""
+
+        dialog = QtWidgets.QInputDialog(self)
+        dialog.setWindowTitle('Text Stamp')
+        dialog.setLabelText(
+            f'Up to {BeeStampItem.MAX_TEXT} letters, put on whatever '
+            'is clicked:')
+        dialog.setTextValue(self.stamp_text)
+        line = dialog.findChild(QtWidgets.QLineEdit)
+        if line is not None:
+            line.setMaxLength(BeeStampItem.MAX_TEXT)
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return ''
+        return dialog.textValue().strip()[:BeeStampItem.MAX_TEXT]
+
+    def stamp_at(self, point):
+        """Put the stamp of the tool in use where the board was clicked.
+
+        On the thing clicked, centred on the click, as big on screen as
+        the stamps on the strip look: what is being looked at is what is
+        stamped, at the zoom it is looked at. The tool stays in hand
+        for the next one; Esc puts it away.
+        """
+
+        pos = self.mapToScene(point)
+        target = self.scene.stamp_target_at(pos)
+        if target is None:
+            widgets.BeeNotification(
+                self, 'Click on a picture, note, group or drawing to '
+                'stamp it')
+            return
+        stamp = BeeStampItem(self.stamp_kind(), self.stamp_text)
+        # Upright on the target, it takes up only the target's size: its
+        # own scale is what is left to make up
+        wanted = BeeStampItem.SCREEN_SIZE / self.get_scale()
+        scale = wanted / (BeeStampItem.SIZE * size_on_board(target))
+        logger.debug(f'Stamping {target} with {stamp}')
+        self.undo_stack.push(commands.PutStamp(
+            self.scene, stamp, target, target.mapFromScene(pos), scale))
 
     def on_action_text_task_numbers(self):
         """Number lines, or the tasks of a task list, or unnumber them.
@@ -3972,6 +4135,8 @@ class BeeGraphicsView(MainControlsMixin,
             return BeeAssets().cursor_text()
         if self.draw_tool in constants.PUT_DOWN_TOOLS:
             return BeeAssets().cursor_tool(self.draw_tool)
+        if self.draw_tool in constants.STAMP_TOOLS:
+            return self.stamp_cursor()
         return Qt.CursorShape.CrossCursor
 
     def on_cursor_changed(self, cursor):
@@ -4409,6 +4574,8 @@ class BeeGraphicsView(MainControlsMixin,
                 self.write_note_at(event.pos())
             elif self.draw_tool in constants.PUT_DOWN_TOOLS:
                 self.put_down_at(event.pos())
+            elif self.draw_tool in constants.STAMP_TOOLS:
+                self.stamp_at(event.pos())
             else:
                 self.start_drawing(self.mapToScene(event.pos()))
             event.accept()

@@ -713,6 +713,42 @@ class DrawOnItem(QtGui.QUndoCommand):
         self.item.setPos(self.old_pos)
 
 
+class PutStamp(QtGui.QUndoCommand):
+    """Put a stamp on an item: a new one, or one pasted loose.
+
+    ``pos`` and ``scale`` are the stamp's on the item. Qt takes an item
+    off whatever holds it as it takes it off the board, so redoing
+    gives it its place on the item again, and its size. Undoing takes a
+    new stamp off the board, and leaves a pasted one as it was pasted.
+    """
+
+    def __init__(self, scene, stamp, target, pos, scale):
+        super().__init__('Put a stamp')
+        self.scene = scene
+        self.stamp = stamp
+        self.target = target
+        self.pos = pos
+        self.scale = scale
+        self.was = None
+        if stamp.scene() is not None:
+            self.was = (stamp.parentItem(), stamp.pos(), stamp.scale())
+
+    def redo(self):
+        self.stamp.setParentItem(self.target)
+        self.stamp.setPos(self.pos)
+        self.stamp.setScale(self.scale)
+
+    def undo(self):
+        if self.was is None:
+            self.stamp.setSelected(False)
+            self.scene.removeItem(self.stamp)
+            return
+        parent, pos, scale = self.was
+        self.stamp.setParentItem(parent)
+        self.stamp.setPos(pos)
+        self.stamp.setScale(scale)
+
+
 class ChangeDrawColor(QtGui.QUndoCommand):
     """Change the colour of drawn lines and arrows."""
 

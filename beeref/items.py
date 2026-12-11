@@ -1001,6 +1001,7 @@ class BeeDrawItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         item.set_stretch(*self.stretch)
         if self.flip() == -1:
             item.do_flip()
+        copy_stamps(self, item)
         return item
 
     def add_to_mimedata(self, mimedata):
@@ -1553,10 +1554,15 @@ class BeeGroupItem(TitleBandMixin, BandTextMixin, BeeItemMixin,
         self.refresh_title_editor()
 
     def bee_children(self):
-        """The items grouped inside this one."""
+        """The items grouped inside this one.
+
+        Not the stamps put on the group itself: they are marks on it,
+        not things in it, so the box is not sized round them and they
+        are not let loose when the group is undone.
+        """
 
         return [item for item in self.childItems()
-                if hasattr(item, 'save_id')]
+                if hasattr(item, 'save_id') and not is_stamp(item)]
 
     def padding_for(self, rect):
         """The margin to leave around contents of the given size.
@@ -1942,6 +1948,7 @@ class BeeGroupItem(TitleBandMixin, BandTextMixin, BeeItemMixin,
         item.fit_to_children()
         # The copy has to behave like a group, not like loose items
         item.set_children_interactive(False)
+        copy_stamps(self, item)
         return item
 
     def add_to_mimedata(self, mimedata):
@@ -6048,6 +6055,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         item.setRotation(self.rotation())
         if self.flip() == -1:
             item.do_flip()
+        copy_stamps(self, item)
         return item
 
     def enter_edit_mode(self):
@@ -8310,6 +8318,329 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
                 cells.append(plain_words(words).replace('\n', ' '))
             rows.append('\t'.join(cells))
         return rows
+
+
+def is_stamp(item):
+    return getattr(item, 'TYPE', None) == BeeStampItem.TYPE
+
+
+def size_on_board(item):
+    """How many units of the board one of the item's own takes up: the
+    square root of how much it grows an area, which for a plain scale
+    is the scale."""
+
+    return math.sqrt(abs(item.sceneTransform().determinant())) or 1
+
+
+def stamps_on(item):
+    """The stamps put on an item, not those on what it holds."""
+
+    return [child for child in item.childItems() if is_stamp(child)]
+
+
+def copy_stamps(original, copy):
+    """Put the stamps of one item on its copy, where they were."""
+
+    for stamp in stamps_on(original):
+        stamp.create_copy().setParentItem(copy)
+
+
+def stamp_symbol(kind, text=''):
+    """The outline of a stamp, filled to draw it, in a box
+    ``BeeStampItem.SIZE`` tall centred on the origin.
+
+    Drawn here rather than taken from icon files, so that the same
+    shapes make the stamp on the board, its button and the cursor.
+    """
+
+    size = BeeStampItem.SIZE
+    round_line = QtGui.QPainterPathStroker()
+    round_line.setWidth(size * 0.2)
+    round_line.setCapStyle(Qt.PenCapStyle.RoundCap)
+    round_line.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+
+    def line(*points):
+        path = QtGui.QPainterPath()
+        path.moveTo(*points[0])
+        for point in points[1:]:
+            path.lineTo(*point)
+        return round_line.createStroke(path)
+
+    def letters(words, height=1.0):
+        font = QtGui.QFont(BeeAssets.STAND_IN_FONT)
+        font.setBold(True)
+        font.setPixelSize(round(size * height))
+        path = QtGui.QPainterPath()
+        path.addText(0, 0, font, words)
+        # Centred on the letters' height from the line they stand on to
+        # the top of a capital, so a word sits as high as a symbol
+        metrics = QtGui.QFontMetricsF(font)
+        width = metrics.horizontalAdvance(words)
+        return path.translated(-width / 2, metrics.capHeight() / 2)
+
+    if kind == BeeStampItem.CHECK:
+        path = line((-0.38 * size, 0.02 * size), (-0.12 * size, 0.28 * size),
+                    (0.38 * size, -0.3 * size))
+    elif kind == BeeStampItem.CROSS:
+        reach = 0.3 * size
+        path = line((-reach, -reach), (reach, reach)).united(
+            line((-reach, reach), (reach, -reach)))
+    elif kind == BeeStampItem.EYE:
+        lid = QtGui.QPainterPath()
+        lid.moveTo(-0.48 * size, 0)
+        lid.quadTo(0, -0.46 * size, 0.48 * size, 0)
+        lid.quadTo(0, 0.46 * size, -0.48 * size, 0)
+        thin = QtGui.QPainterPathStroker()
+        thin.setWidth(size * 0.11)
+        thin.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        iris = QtGui.QPainterPath()
+        iris.addEllipse(QtCore.QPointF(0, 0), 0.18 * size, 0.18 * size)
+        path = thin.createStroke(lid).united(iris)
+    elif kind == BeeStampItem.TEXT:
+        path = letters(text or ' ')
+    else:
+        # Larger than words: a single mark, as tall as the others
+        path = letters('?', height=1.3)
+    return path.simplified()
+
+
+@register_item
+class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
+    """A mark put on an item: a question, an eye, a cross, a tick, or a
+    few words. It goes where the item goes and stays on top of it.
+
+    Held by the item it is put on, the way a picture holds what was
+    sketched on it, so it is carried, copied, deleted and saved with
+    it. It stays upright and in proportion whatever is done to what
+    holds it -- turned, flipped or stretched -- and takes up only how
+    big that is; see stand_upright. It can be made bigger or smaller,
+    and nothing else.
+    """
+
+    TYPE = 'stamp'
+
+    QUESTION = 'question'
+    EYE = 'eye'
+    CROSS = 'cross'
+    CHECK = 'check'
+    TEXT = 'text'
+    KINDS = (QUESTION, EYE, CROSS, CHECK, TEXT)
+
+    NAMES = {
+        QUESTION: 'Question',
+        EYE: 'Eye',
+        CROSS: 'Cross',
+        CHECK: 'Check',
+        TEXT: 'Text',
+    }
+
+    # Each symbol in a colour of its own, so they tell apart at a
+    # glance; the words in white. All of them with a dark outline,
+    # which is what keeps them readable over a picture of any colour.
+    COLORS = {
+        QUESTION: (245, 197, 24),
+        EYE: (59, 158, 255),
+        CROSS: (229, 72, 77),
+        CHECK: (48, 164, 108),
+        TEXT: (255, 255, 255),
+    }
+    OUTLINE_COLOR = (20, 20, 20)
+
+    # How tall the symbols are drawn in the stamp's own units, and how
+    # far the outline reaches out from them
+    SIZE = 100
+    OUTLINE = 8
+    # The words a stamp can carry
+    MAX_TEXT = 10
+    # How tall a stamp comes out on the screen as it is put down: it is
+    # put on what is being looked at, at the zoom it is looked at
+    SCREEN_SIZE = 40
+
+    def __init__(self, kind=QUESTION, text='', **kwargs):
+        super().__init__()
+        self.save_id = None
+        self.is_image = False
+        self.init_selectable()
+        self.is_editable = False
+        self.kind = kind if kind in self.KINDS else self.QUESTION
+        self.text = (text or '').strip()[:self.MAX_TEXT]
+        if self.kind != self.TEXT:
+            self.text = ''
+        self.symbol = stamp_symbol(self.kind, self.text)
+        logger.trace(f'Initialized {self}')
+
+    def __str__(self):
+        return f'Stamp ({self.get_default_name()})'
+
+    def get_default_name(self):
+        if self.kind == self.TEXT:
+            return f'Stamp "{self.text}"'
+        return f'{self.NAMES[self.kind]} stamp'
+
+    @classmethod
+    def create_from_data(cls, **kwargs):
+        return cls(**kwargs.get('data', {}))
+
+    def get_extra_save_data(self):
+        data = {'kind': self.kind}
+        if self.kind == self.TEXT:
+            data['text'] = self.text
+        return data
+
+    def create_copy(self):
+        item = BeeStampItem(self.kind, self.text)
+        item.setPos(self.pos())
+        item.setZValue(self.zValue())
+        item.setScale(self.scale())
+        return item
+
+    def matches(self, kind):
+        """Whether this is a stamp of the kind a search looks for."""
+
+        return self.kind == kind
+
+    # Kept upright and in proportion: it turns, flips and stretches
+    # with nothing, its own handles included
+
+    def setRotation(self, *args, **kwargs):
+        pass
+
+    def flip(self):
+        return 1.0
+
+    @property
+    def stretch(self):
+        return (1, 1)
+
+    def set_stretch(self, *args, **kwargs):
+        pass
+
+    def do_flip(self, *args, **kwargs):
+        pass
+
+    def get_rotate_bounds(self, corner):
+        return QtGui.QPainterPath()
+
+    def get_edge_bounds(self):
+        return []
+
+    def stand_upright(self):
+        """Undo how what holds the stamp turns, flips and stretches it.
+
+        Only how big it is is let through: the square root of how much
+        it grows an area, which for a plain scale is the scale. The
+        stamp's own transform is the rest of it, turned back.
+        """
+
+        parent = self.parentItem()
+        if parent is None:
+            transform = QtGui.QTransform()
+        else:
+            held = parent.sceneTransform()
+            a, b = held.m11(), held.m12()
+            c, d = held.m21(), held.m22()
+            det = a * d - b * c
+            if det == 0:
+                return
+            size = math.sqrt(abs(det))
+            transform = QtGui.QTransform(
+                size * d / det, -size * b / det,
+                -size * c / det, size * a / det, 0, 0)
+        now = self.transform()
+        if all(math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-12) for x, y in (
+                (now.m11(), transform.m11()), (now.m12(), transform.m12()),
+                (now.m21(), transform.m21()), (now.m22(), transform.m22()))):
+            return
+        self.prepareGeometryChange()
+        self.setTransform(transform)
+
+    def scene_scale(self):
+        """How many units of the board one of the stamp's own takes."""
+
+        return size_on_board(self)
+
+    def fixed_length_for_viewport(self, value):
+        # Its own transform holds the scale of what it is on, which the
+        # usual reckoning, from the scales of its parents, would miss
+        view_scale = 1
+        if self.scene() and self.scene().views():
+            view_scale = self.scene().views()[0].get_scale()
+        return value / view_scale / self.scene_scale()
+
+    def itemChange(self, change, value):
+        result = super().itemChange(change, value)
+        changes = QtWidgets.QGraphicsItem.GraphicsItemChange
+        if change in (changes.ItemParentHasChanged,
+                      changes.ItemSceneHasChanged):
+            self.stand_upright()
+            scene = self.scene()
+            if scene is not None:
+                # From now on the board keeps its stamps upright
+                scene.uses_stamps = True
+        return result
+
+    def bounding_rect_unselected(self):
+        # The outline, and room for its smoothed edge
+        margin = self.OUTLINE * 1.5
+        return self.symbol.boundingRect().marginsAdded(
+            QtCore.QMarginsF(margin, margin, margin, margin))
+
+    def boundingRect(self):
+        if not self.has_selection_outline():
+            return self.bounding_rect_unselected()
+        margin = self.select_resize_size / 2
+        return self.bounding_rect_unselected().marginsAdded(
+            QtCore.QMarginsF(margin, margin, margin, margin))
+
+    def shape(self):
+        path = QtGui.QPainterPath()
+        if self.has_selection_handles():
+            path.addRect(self.boundingRect())
+        else:
+            path.addRect(self.bounding_rect_unselected())
+        return path
+
+    def paint(self, painter, option, widget):
+        # In the window's own pixels, as a drawing is: the stamp of a
+        # picture scaled thousands of times has numbers Qt will not draw
+        transform = painter.worldTransform()
+        scale = math.sqrt(abs(transform.determinant())) or 1
+        path = transform.map(self.symbol)
+        painter.save()
+        painter.resetTransform()
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen = QtGui.QPen(QtGui.QColor(*self.OUTLINE_COLOR))
+        pen.setWidthF(2 * self.OUTLINE * scale)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.strokePath(path, pen)
+        painter.fillPath(path, QtGui.QColor(*self.COLORS[self.kind]))
+        painter.restore()
+        self.paint_selectable(painter, option, widget)
+
+
+def stamp_picture(kind, text='', pixels=32):
+    """A stamp drawn on its own, for a button or the cursor: the symbol
+    at its size on the board, or words made to fit."""
+
+    picture = QtGui.QPixmap(pixels, pixels)
+    picture.fill(Qt.GlobalColor.transparent)
+    symbol = stamp_symbol(kind, text)
+    rect = symbol.boundingRect()
+    outline = BeeStampItem.OUTLINE
+    scale = pixels / (max(rect.width(), rect.height(), BeeStampItem.SIZE)
+                      + 3 * outline)
+    painter = QtGui.QPainter(picture)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    painter.translate(pixels / 2, pixels / 2)
+    painter.scale(scale, scale)
+    painter.translate(-rect.center())
+    pen = QtGui.QPen(QtGui.QColor(*BeeStampItem.OUTLINE_COLOR))
+    pen.setWidthF(2 * BeeStampItem.OUTLINE)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.strokePath(symbol, pen)
+    painter.fillPath(symbol, QtGui.QColor(*BeeStampItem.COLORS[kind]))
+    painter.end()
+    return picture
 
 
 @register_item

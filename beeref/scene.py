@@ -28,7 +28,8 @@ import rpack
 
 from beeref import commands
 from beeref.config import BeeSettings
-from beeref.items import item_registry, BeeErrorItem, sort_by_filename
+from beeref.items import (
+    item_registry, BeeErrorItem, is_stamp, size_on_board, sort_by_filename)
 from beeref.selection import MultiSelectItem, RubberbandItem
 
 
@@ -61,6 +62,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         # Whether any line is fastened to anything; see
         # follow_moved_item
         self.uses_attachments = False
+        # Whether any stamp has been put on anything; see
+        # selection.keep_stamps_upright
+        self.uses_stamps = False
         self.edit_item = None
         # The item whose title is being written, if any
         self.title_item = None
@@ -237,7 +241,8 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         """
 
         for item in items:
-            if getattr(item, 'TYPE', None) is None:
+            if getattr(item, 'TYPE', None) is None or is_stamp(item):
+                # A stamp is moved about on what it is on, and stays on it
                 continue
             current = self.get_group_ancestor(item)
             if detach:
@@ -360,10 +365,40 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                                      copy.rotation() + rotation,
                                      copy.flip() * flip))
             copies.append(copy)
+        # A stamp goes on what it is pasted onto, not into a group
+        stamps = [copy for copy in copies if is_stamp(copy)]
+        target = self.stamp_target_at(position) if stamps else None
         self.undo_stack.beginMacro('Paste items')
         self.undo_stack.push(commands.InsertItems(self, copies, position))
-        self.put_in_group_at(copies, position)
+        self.put_in_group_at(
+            [copy for copy in copies if not is_stamp(copy)], position)
+        if target is not None:
+            for stamp in stamps:
+                # As big on the board as it was pasted
+                scale = stamp.scene_scale() / size_on_board(target)
+                self.undo_stack.push(commands.PutStamp(
+                    self, stamp, target,
+                    target.mapFromScene(stamp.scenePos()), scale))
         self.undo_stack.endMacro()
+
+    def stamp_target_at(self, pos):
+        """What a stamp put at this point on the board goes on.
+
+        The innermost thing there: a picture in a group rather than the
+        group, which gets it only where nothing in it is clicked. Not a
+        note pinned to the window, which is not on the board. A stamp
+        put on a stamp goes on what that one is on.
+        """
+
+        item, group = self.item_or_group_inside_at(pos)
+        if item is None:
+            return group
+        while item is not None and (
+                not hasattr(item, 'save_id') or is_stamp(item)):
+            item = item.parentItem()
+        if item is None or getattr(item, 'is_pinned', False):
+            return None
+        return item
 
     def stacking_neighbours(self, parent):
         """The items a given item is stacked against.
@@ -1301,13 +1336,30 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         """If ``user_only`` is set to ``True``, only return items added
         by the user (i.e. no multi select outlines and other UI items).
 
-        User items are items that have a ``save_id`` attribute.
+        User items are items that have a ``save_id`` attribute. A stamp
+        chosen along with what it is on is part of that: a box dragged
+        over a picture takes in its stamps too, and copying them as well
+        stamped the copy twice.
         """
 
         items = super().selectedItems()
         if user_only:
-            return list(filter(lambda i: hasattr(i, 'save_id'), items))
+            items = [item for item in items if hasattr(item, 'save_id')]
+            chosen = set(items)
+            return [item for item in items
+                    if not (is_stamp(item)
+                            and self.held_by_any(item, chosen))]
         return items
+
+    def held_by_any(self, item, holders):
+        """Whether anything holding the item is among the holders."""
+
+        parent = item.parentItem()
+        while parent is not None:
+            if parent in holders:
+                return True
+            parent = parent.parentItem()
+        return False
 
     def items_by_type(self, itype):
         """Returns all items of the given type."""

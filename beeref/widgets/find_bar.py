@@ -17,10 +17,11 @@
 
 import logging
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from beeref import constants
+from beeref.items import BeeStampItem, stamp_picture
 
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,17 @@ class FindBar(QtWidgets.QWidget):
         ('Everywhere', 'all'),
         ('Only pinned', 'pinned'),
         ('Not pinned', 'board'),
+    )
+
+    # Which stamp what is found has to carry, as the view names it
+    STAMPS = (
+        ('No stamp filter', None),
+        ('Any stamp', 'any'),
+        ('Question', BeeStampItem.QUESTION),
+        ('Eye', BeeStampItem.EYE),
+        ('Cross', BeeStampItem.CROSS),
+        ('Check', BeeStampItem.CHECK),
+        ('Text stamp', BeeStampItem.TEXT),
     )
 
     def __init__(self, parent, view):
@@ -78,6 +90,22 @@ class FindBar(QtWidgets.QWidget):
         self.scope.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scope.currentIndexChanged.connect(self.on_scope_changed)
 
+        # Only what carries a stamp, and then nothing has to be typed:
+        # every one of them is gone through
+        self.stamp = QtWidgets.QComboBox(self)
+        for text, kind in self.STAMPS:
+            if kind in BeeStampItem.KINDS:
+                picture = stamp_picture(
+                    kind, 'Aa' if kind == BeeStampItem.TEXT else '', 32)
+                self.stamp.addItem(QtGui.QIcon(picture), text, kind)
+            else:
+                self.stamp.addItem(text, kind)
+        self.stamp.setToolTip(
+            'Find only what carries this stamp -- with no text typed, '
+            'every one of them')
+        self.stamp.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.stamp.currentIndexChanged.connect(self.on_stamp_changed)
+
         self.previous_button = self.add_button(
             'Previous', 'Go to the previous match (Shift+Enter)',
             self.on_previous)
@@ -108,6 +136,7 @@ class FindBar(QtWidgets.QWidget):
         layout.setSpacing(6)
         layout.addWidget(self.input)
         layout.addWidget(self.scope)
+        layout.addWidget(self.stamp)
         layout.addWidget(self.previous_button)
         layout.addWidget(self.next_button)
         layout.addWidget(self.back_button)
@@ -152,11 +181,24 @@ class FindBar(QtWidgets.QWidget):
         # Back to the board, so its own keys work again straight away
         self.view.setFocus()
 
+    def can_search(self):
+        """Whether there is anything to look for: words, or a stamp."""
+
+        return bool(self.input.text()) or self.stamp_kind() is not None
+
+    def stamp_kind(self):
+        return self.stamp.currentData()
+
     def on_text_changed(self, text):
-        self.next_button.setEnabled(bool(text))
-        self.previous_button.setEnabled(bool(text))
+        self.next_button.setEnabled(self.can_search())
+        self.previous_button.setEnabled(self.can_search())
         # A count belongs to the word it was made for
         self.count.setText('')
+
+    def on_stamp_changed(self, index):
+        self.on_text_changed(self.input.text())
+        self.view.set_text_search_stamp(self.stamp.itemData(index))
+        self.input.setFocus()
 
     def on_scope_changed(self, index):
         self.count.setText('')

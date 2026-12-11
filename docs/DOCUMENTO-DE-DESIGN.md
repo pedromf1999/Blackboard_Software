@@ -483,6 +483,49 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   mantém a página de cada um; o que lá se acrescentar fica na primeira. Mas
   um "Save As" numa versão antiga junta tudo de vez.
 
+### 3.6 Stamps
+Marcas postas num elemento: **ponto de interrogação** (amarelo), **olho**
+(azul), **cruz** (vermelho), **visto** (verde) e **texto** (branco, até
+10 letras). Só o símbolo, sem fundo, com um contorno escuro a seguir a
+forma, que o deixa legível em cima de uma imagem de qualquer cor. As
+formas são desenhadas pelo programa (`stamp_symbol`), as mesmas no quadro,
+nos botões e no cursor; o "?" e o texto usam a letra Blackboard Sans, que
+vai com o programa, para serem iguais no Windows e no Mac.
+- **Pôr:** o botão do carimbo na barra de ferramentas abre uma faixa com
+  os cinco, como a das formas. Escolhido um, o cursor passa a ser ele e
+  cada clique num elemento põe-lhe esse stamp, centrado no clique. A
+  ferramenta fica na mão para o seguinte; Esc ou a seta guardam-na. O de
+  texto pergunta as palavras antes (oferece as últimas); sem palavras,
+  não muda de ferramenta. Num texto com mais de 3 letras, o cursor mostra
+  "Aa".
+- **Em quê:** no elemento mais de dentro onde se clica -- numa imagem
+  dentro de um grupo vai para a imagem; o grupo só o recebe na faixa do
+  título ou no interior vazio. Clicar num stamp põe o novo no mesmo
+  elemento. Quadro vazio e notas afixadas não levam stamps (aparece um
+  aviso).
+- **Tamanho:** sai com 40 px no ecrã (`SCREEN_SIZE`), seja qual for o zoom
+  -- o que se está a ver é o que se carimba, ao zoom a que se vê. Depois
+  cresce e encolhe com o quadro e com o elemento. Escolhido, só os cantos
+  respondem, e só para o tamanho.
+- **Sempre direito:** o elemento pode rodar, espelhar-se ou esticar-se; o
+  stamp acompanha o sítio onde está nele mas fica direito e na proporção.
+  Do que o elemento lhe faz só passa o tamanho (a raiz da área: esticar 4×
+  numa direção faz o stamp 2× maior). Os comandos de rodar, espelhar e
+  esticar não lhe fazem nada.
+- **Vai com o elemento:** é um filho dele, como um esboço numa imagem:
+  arrasta-se, copia-se, apaga-se e volta com Ctrl+Z com ele, e fica sempre
+  por cima dele. Pode ser arrastado para outro sítio do mesmo elemento.
+  Escolhido junto com o elemento (por exemplo, num retângulo de seleção),
+  conta como parte dele: copiar não o duplica (`selectedItems`).
+- **Num grupo:** não conta como coisa dentro do grupo (`bee_children`): a
+  caixa não cresce à volta dele, não aparece no painel de camadas, e
+  desagrupar leva-o com o grupo (o Ctrl+Z devolve os dois).
+- **No ficheiro** (tipo `stamp`, com `kind` e, no de texto, `text`): preso
+  ao elemento como um esboço a uma imagem (`parent_group`). **As versões
+  anteriores e o BeeRef mostram cada stamp como um aviso vermelho de
+  erro** ("Item of unknown type: stamp"), solto e longe do elemento;
+  gravar lá não o perde.
+
 ## 4. Ver e navegar
 - **Zoom** com a roda (invertido de origem), suavizado ao longo de alguns
   frames; Ctrl + botão do meio para zoom arrastado. 1 = ver tudo, 2 = ver a
@@ -721,6 +764,12 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
   fechada, o F3 usa-a e a notificação diz "(only pinned)" ou
   "(not pinned)", porque não há menu à vista que o diga
   (`text_search_scope`, `in_text_search_scope`).
+- **Por stamp:** um segundo menu na barra -- **No stamp filter**, **Any
+  stamp**, ou um dos cinco. Com um escolhido, só se encontra o que tem
+  esse stamp; **sem nada escrito, percorre todos** os elementos que o têm,
+  e o zoom mostra cada um inteiro, com os stamps (`zoom_to_stamped`). As
+  palavras de um stamp de texto contam como palavras do elemento onde
+  está, com ou sem filtro (`text_search_stamp`, `carries_stamp`, `says`).
 
 ## 8. Copiar e colar
 - Copiar texto para outros programas leva o título e as listas com as caixas
@@ -917,7 +966,7 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 | `beeref/view.py` | A vista: zoom, scroll, ferramentas, barras, Pins, pesquisa, zoom rápido |
 | `beeref/scene.py` | O quadro: seleção, ordem, grupos, arrastar, encaixes |
 | `beeref/sheets.py` e `beeref/widgets/sheet_tabs.py` | As páginas de um ficheiro e os separadores delas |
-| `beeref/items.py` | Imagens, notas, grupos, desenhos, títulos, descrições, tarefas, tabelas |
+| `beeref/items.py` | Imagens, notas, grupos, desenhos, stamps, títulos, descrições, tarefas, tabelas |
 | `beeref/selection.py` | Pegas, redimensionar, rodar, esticar, contorno de seleção |
 | `beeref/imagecache.py` | Imagens comprimidas e abertas ao tamanho visto |
 | `beeref/spelling.py` e `beeref/assets/spelling/` | Ortografia: dicionários, sugestões, erros comuns |
@@ -978,6 +1027,12 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **O Qt não avisa um elemento quando o que o segura roda.** Um stamp
+  fica direito desfazendo a rotação, o espelho e o esticar de quem o
+  segura, mas só é chamado quando muda ele próprio. Quem roda, espelha,
+  muda de tamanho ou de grupo endireita os stamps que tem, e os dos
+  elementos dentro dele (`keep_stamps_upright` em `selection.py`). Um
+  quadro que nunca teve stamps não procura nenhum (`uses_stamps`).
 - **Os comandos guardam o ficheiro de atalhos do computador.** São criados
   quando o programa é importado, antes de qualquer teste, e cada um abre
   logo o `KeyboardSettings.ini` de verdade. Um teste que mudava um atalho

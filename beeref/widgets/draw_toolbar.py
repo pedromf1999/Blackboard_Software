@@ -17,12 +17,12 @@
 
 import logging
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from beeref import constants
 from beeref.actions.actions import actions
 from beeref.assets import BeeAssets
-from beeref.items import BeeDrawItem
+from beeref.items import BeeDrawItem, BeeStampItem, stamp_picture
 
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,17 @@ class DrawToolBar(QtWidgets.QWidget):
         (BeeDrawItem.HEXAGON, 'shape_hexagon', 'Draw a hexagon'),
     )
 
+    # The stamps, on a strip of their own like the shapes
+    STAMPS = (
+        (BeeStampItem.QUESTION, 'Stamp a question mark on what is clicked'),
+        (BeeStampItem.EYE, 'Stamp an eye on what is clicked'),
+        (BeeStampItem.CROSS, 'Stamp a cross on what is clicked'),
+        (BeeStampItem.CHECK, 'Stamp a tick on what is clicked'),
+        (BeeStampItem.TEXT,
+         f'Stamp a few words (up to {BeeStampItem.MAX_TEXT} letters) on '
+         'what is clicked'),
+    )
+
     def __init__(self, parent, view):
         super().__init__(parent)
         self.view = view
@@ -81,6 +92,21 @@ class DrawToolBar(QtWidgets.QWidget):
         self.shapes.setIcon(BeeAssets().tool_icon('shapes'))
         self.shapes.clicked.connect(self.on_shapes_clicked)
         layout.addWidget(self.shapes)
+
+        # And the stamps on theirs
+        self.stamp_bar = StampToolBar(parent, view, self)
+        self.stamp_bar.hide()
+        self.stamps = QtWidgets.QToolButton(self)
+        self.stamps.setCheckable(True)
+        self.stamps.setToolTip(
+            'Stamps: a mark put on a picture, note or group, which goes '
+            'where it goes. Esc when done.')
+        self.stamps.setFixedSize(self.BUTTON_SIZE, self.BUTTON_SIZE)
+        self.stamps.setIconSize(
+            QtCore.QSize(self.ICON_SIZE, self.ICON_SIZE))
+        self.stamps.setIcon(BeeAssets().tool_icon('stamp'))
+        self.stamps.clicked.connect(self.on_stamps_clicked)
+        layout.addWidget(self.stamps)
 
         # Not a tool to work in, so it does not stay pressed the way the
         # tools do. Spaced like every other button: the extra gap once
@@ -155,7 +181,10 @@ class DrawToolBar(QtWidgets.QWidget):
         button.setToolTip(tooltip)
         button.setFixedSize(self.BUTTON_SIZE, self.BUTTON_SIZE)
         button.setIconSize(QtCore.QSize(self.ICON_SIZE, self.ICON_SIZE))
-        button.setIcon(BeeAssets().tool_icon(icon))
+        if isinstance(icon, QtGui.QIcon):
+            button.setIcon(icon)
+        else:
+            button.setIcon(BeeAssets().tool_icon(icon))
         if callback is None:
             button.clicked.connect(
                 lambda checked, kind=kind: self.view.set_draw_tool(kind))
@@ -176,7 +205,23 @@ class DrawToolBar(QtWidgets.QWidget):
         actions['show_spotify'].qaction.trigger()
 
     def on_shapes_clicked(self):
+        self.set_stamps_open(False)
         self.set_shapes_open(not self.shape_bar.isVisible())
+
+    def on_stamps_clicked(self):
+        self.set_shapes_open(False)
+        self.set_stamps_open(not self.stamp_bar.isVisible())
+
+    def set_stamps_open(self, open_):
+        """Show or hide the strip of stamps."""
+
+        self.stamps.setChecked(open_)
+        if open_:
+            self.stamp_bar.reposition()
+            self.stamp_bar.show()
+            self.stamp_bar.raise_()
+        else:
+            self.stamp_bar.hide()
 
     def set_shapes_open(self, open_):
         """Show or hide the strip of shapes."""
@@ -200,6 +245,11 @@ class DrawToolBar(QtWidgets.QWidget):
             self.shapes.setChecked(True)
         else:
             self.set_shapes_open(False)
+        if kind in constants.STAMP_TOOLS:
+            # Likewise: the next stamp is a click away
+            self.stamps.setChecked(True)
+        else:
+            self.set_stamps_open(False)
 
     def reposition(self):
         """Sit in the top left corner of the view."""
@@ -207,6 +257,8 @@ class DrawToolBar(QtWidgets.QWidget):
         self.move(self.MARGIN, self.MARGIN)
         if self.shape_bar.isVisible():
             self.shape_bar.reposition()
+        if self.stamp_bar.isVisible():
+            self.stamp_bar.reposition()
 
 
 class ShapeToolBar(QtWidgets.QWidget):
@@ -227,16 +279,51 @@ class ShapeToolBar(QtWidgets.QWidget):
         layout = QtWidgets.QHBoxLayout()
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
-        for kind, icon, tooltip in toolbar.SHAPE_TOOLS:
-            layout.addWidget(toolbar.tool_button(kind, icon, tooltip, self))
+        for button in self.make_buttons():
+            layout.addWidget(button)
         self.setLayout(layout)
         self.adjustSize()
+
+    def make_buttons(self):
+        return [self.toolbar.tool_button(kind, icon, tooltip, self)
+                for kind, icon, tooltip in self.toolbar.SHAPE_TOOLS]
+
+    def opener(self):
+        """The button on the tool bar that opens the strip."""
+
+        return self.toolbar.shapes
 
     def reposition(self):
         """Sit under the button that opened it."""
 
         self.adjustSize()
         bar = self.toolbar
-        # Lined up with the Shapes button, but never off the left edge
-        left = bar.x() + bar.shapes.x() + bar.shapes.width() - self.width()
+        opener = self.opener()
+        # Lined up with its button, but never off the left edge
+        left = bar.x() + opener.x() + opener.width() - self.width()
         self.move(max(bar.x(), left), bar.y() + bar.height() + self.GAP)
+
+
+class StampToolBar(ShapeToolBar):
+    """The stamps, on a strip under the tool bar.
+
+    Each drawn as it comes out on the board, rather than as a line
+    drawing: the colours are what tells them apart.
+    """
+
+    # Drawn at twice the size they are shown, to stay sharp on a
+    # screen with more pixels
+    PICTURE_SIZE = 2 * DrawToolBar.ICON_SIZE
+
+    def make_buttons(self):
+        buttons = []
+        for kind, tooltip in self.toolbar.STAMPS:
+            text = 'Aa' if kind == BeeStampItem.TEXT else ''
+            icon = QtGui.QIcon(stamp_picture(kind, text, self.PICTURE_SIZE))
+            buttons.append(self.toolbar.tool_button(
+                constants.STAMP_TOOL_PREFIX + kind, icon, tooltip, self,
+                callback=lambda kind=kind: self.view.on_stamp_button(kind)))
+        return buttons
+
+    def opener(self):
+        return self.toolbar.stamps
