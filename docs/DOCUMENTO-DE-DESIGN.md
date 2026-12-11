@@ -514,7 +514,13 @@ vai com o programa, para serem iguais no Windows e no Mac.
   esticar não lhe fazem nada.
 - **Vai com o elemento:** é um filho dele, como um esboço numa imagem:
   arrasta-se, copia-se, apaga-se e volta com Ctrl+Z com ele, e fica sempre
-  por cima dele. Pode ser arrastado para outro sítio do mesmo elemento.
+  por cima dele. Pode ser arrastado para outro sítio do mesmo elemento;
+  **largado em cima de outro elemento, passa para esse** (pela mesma
+  regra do clique, `put_dropped_stamp`), com o mesmo tamanho no quadro.
+  Ficando no primeiro, seria desenhado por baixo do que estivesse por
+  cima dele, e deixava de se ver. Largado no quadro vazio, continua no
+  seu elemento; o Alt não o solta. O Ctrl+Z devolve-o ao elemento e ao
+  sítio de onde veio.
   Escolhido junto com o elemento (por exemplo, num retângulo de seleção),
   conta como parte dele: copiar não o duplica (`selectedItems`).
 - **Num grupo:** não conta como coisa dentro do grupo (`bee_children`): a

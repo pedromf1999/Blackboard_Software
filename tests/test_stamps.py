@@ -467,21 +467,84 @@ def test_a_stamp_pasted_on_its_own_goes_on_what_it_is_pasted_onto(board):
     assert upright_size(pasted) == pytest.approx(size)
 
 
-def test_dragging_a_stamp_never_takes_it_off_what_it_is_on(board):
+def test_a_stamp_let_go_on_empty_board_stays_on_what_it_is_on(board):
     item = picture(board)
-    first = picture(board, pos=(2000, 0))
-    select(board, [first])
-    board.on_action_group_items()
-    group = first.parentItem()
     stamp(board, BeeStampItem.CROSS, (100, 50))
     board.set_draw_tool(None)
     [mark] = stamps_on(item)
-    # Dragged over the group, and with Alt, which takes things out
-    mark.setPos(item.mapFromScene(group.sceneBoundingRect().center()))
+    # Off its picture, onto empty board -- and with Alt, which takes
+    # other things out of their group
+    mark.setPos(item.mapFromScene(QtCore.QPointF(1500, 900)))
     board.scene.update_group_membership([mark])
     assert mark.parentItem() is item
     board.scene.update_group_membership([mark], detach=True)
     assert mark.parentItem() is item
+    assert board.undo_stack.count() == 1
+
+
+def test_a_stamp_let_go_on_something_else_goes_on_that(board):
+    item = picture(board)
+    # Put down later, so on top of the first where the two overlap
+    other = picture(board, pos=(300, 200))
+    first = picture(board, pos=(2000, 0))
+    select(board, [first])
+    board.on_action_group_items()
+    stamp(board, BeeStampItem.CROSS, (100, 50))
+    board.set_draw_tool(None)
+    [mark] = stamps_on(item)
+    size = upright_size(mark)
+
+    # Where the two overlap: drawn under the other, which is on top
+    mark.setPos(item.mapFromScene(QtCore.QPointF(350, 250)))
+    board.scene.update_group_membership([mark])
+    assert mark.parentItem() is other
+    assert mark.scenePos() == pytest.approx(QtCore.QPointF(350, 250))
+    assert upright_size(mark) == pytest.approx(size)
+
+    # Back over its first picture: on top there, so found through itself
+    mark.setPos(other.mapFromScene(QtCore.QPointF(100, 100)))
+    board.scene.update_group_membership([mark])
+    assert mark.parentItem() is item
+
+    # A picture in a group gets it, not the group
+    mark.setPos(item.mapFromScene(QtCore.QPointF(2200, 150)))
+    board.scene.update_group_membership([mark])
+    assert mark.parentItem() is first
+
+    # Undo takes it back to each in turn, where it was let go
+    board.undo_stack.undo()
+    assert mark.parentItem() is item
+    assert mark.scenePos() == pytest.approx(QtCore.QPointF(2200, 150))
+    board.undo_stack.undo()
+    assert mark.parentItem() is other
+
+
+def test_dragging_a_stamp_onto_another_picture_and_undoing_it(
+        board, held_big):
+    mark = held_big
+    holder = mark.parentItem()
+    group = holder.parentItem()
+    other = next(child for child in group.bee_children()
+                 if child is not holder)
+    before = box_of(mark)
+    start = board.mapFromScene(mark.sceneBoundingRect().center())
+    end = board.mapFromScene(other.sceneBoundingRect().center())
+    mouse_drag(board, start, end)
+    assert mark.parentItem() is other
+    # In sight: on top of the picture it was let go on
+    centre = mark.sceneBoundingRect().center()
+    assert board.scene.items(
+        centre, Qt.ItemSelectionMode.IntersectsItemBoundingRect,
+        Qt.SortOrder.DescendingOrder, board.transform())[0] is mark
+    after = box_of(mark)
+    assert after[2] == pytest.approx(before[2])
+
+    board.undo_stack.undo()
+    assert mark.parentItem() is holder
+    assert box_of(mark) == pytest.approx(before)
+    board.undo_stack.redo()
+    assert mark.parentItem() is other
+    assert box_of(mark) == pytest.approx(after)
 
 
 def mouse_drag(view, start, end):

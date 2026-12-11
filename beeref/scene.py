@@ -241,8 +241,11 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         """
 
         for item in items:
-            if getattr(item, 'TYPE', None) is None or is_stamp(item):
-                # A stamp is moved about on what it is on, and stays on it
+            if is_stamp(item):
+                # Never into a group, nor out onto the board, Alt or not
+                self.put_dropped_stamp(item)
+                continue
+            if getattr(item, 'TYPE', None) is None:
                 continue
             current = self.get_group_ancestor(item)
             if detach:
@@ -381,16 +384,17 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                     target.mapFromScene(stamp.scenePos()), scale))
         self.undo_stack.endMacro()
 
-    def stamp_target_at(self, pos):
+    def stamp_target_at(self, pos, skip=None):
         """What a stamp put at this point on the board goes on.
 
         The innermost thing there: a picture in a group rather than the
         group, which gets it only where nothing in it is clicked. Not a
         note pinned to the window, which is not on the board. A stamp
-        put on a stamp goes on what that one is on.
+        put on a stamp goes on what that one is on. ``skip``, a stamp
+        being let go, is looked through.
         """
 
-        item, group = self.item_or_group_inside_at(pos)
+        item, group = self.item_or_group_inside_at(pos, skip=skip)
         if item is None:
             return group
         while item is not None and (
@@ -399,6 +403,23 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         if item is None or getattr(item, 'is_pinned', False):
             return None
         return item
+
+    def put_dropped_stamp(self, stamp):
+        """A stamp let go over something else goes on that.
+
+        Left on what it was on, it would be drawn under whatever is
+        above that, and lost from sight. Let go over empty board, or
+        over what it is on, it stays where it is. Its size on the board
+        stays as it is too.
+        """
+
+        target = self.stamp_target_at(stamp.scenePos(), skip=stamp)
+        if target is None or target is stamp.parentItem():
+            return
+        logger.debug(f'Moving {stamp} onto {target}')
+        self.undo_stack.push(commands.PutStamp(
+            self, stamp, target, target.mapFromScene(stamp.scenePos()),
+            stamp.scene_scale() / size_on_board(target)))
 
     def stacking_neighbours(self, parent):
         """The items a given item is stacked against.
@@ -1624,7 +1645,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                 gathered.append(item)
         return gathered
 
-    def item_or_group_inside_at(self, pos):
+    def item_or_group_inside_at(self, pos, skip=None):
         """What a press at this point on the board lands on.
 
         Returns ``(item, group)``: the item under the point as ``itemAt``
@@ -1633,12 +1654,18 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         by its top edge when it has no title, so ``itemAt`` looks
         straight through its inside -- to things behind the group,
         hidden from the eye but not from the mouse. Here the inside
-        stops the search, and counts as empty board.
+        stops the search, and counts as empty board. ``skip`` is an
+        item looked through, as if it were not there.
         """
 
         views = self.views()
         transform = views[0].transform() if views else QtGui.QTransform()
         item = self.itemAt(pos, transform)
+        if skip is not None and item is skip:
+            item = next((other for other in self.items(
+                pos, Qt.ItemSelectionMode.IntersectsItemShape,
+                Qt.SortOrder.DescendingOrder, transform)
+                if other is not skip), None)
         insides = [group for group in self.items_by_type('group')
                    if not group.keeps_contents()
                    and group.contains_scene_pos(pos)]
@@ -1649,6 +1676,8 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         for candidate in self.items(
                 pos, Qt.ItemSelectionMode.IntersectsItemBoundingRect,
                 Qt.SortOrder.DescendingOrder, transform):
+            if candidate is skip:
+                continue
             if candidate.contains(candidate.mapFromScene(pos)):
                 return candidate, None
             if candidate in insides:
