@@ -15,7 +15,6 @@ from beeref import nowplaying
 from beeref.actions.actions import actions
 from beeref.nowplaying import (MacSpotify, NowPlaying, Unavailable,
                                read_mac_answer, small_cover)
-from beeref.widgets.shortcuts_hint import ShortcutsHint
 from beeref.widgets.spotify_player import PLACE_KEY, ProgressLine
 
 
@@ -663,9 +662,9 @@ def test_the_tool_bar_button_starts_pressed_with_the_player_up(
         view.music.stop()
 
 
-def test_the_shortcut_is_listed_in_the_hint():
+def test_the_shortcut_is_listed_in_the_hint(view):
     assert ('Ctrl + Shift + M', 'Show or hide the Spotify player') \
-        in ShortcutsHint.SHORTCUTS
+        in view.shortcuts_hint.lines()
 
 
 # Going back or on in the song

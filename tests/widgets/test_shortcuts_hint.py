@@ -12,22 +12,72 @@ def test_shown_on_startup(view):
 
 
 def test_lists_the_shortcuts(view):
-    keys = [keys for keys, what in ShortcutsHint.SHORTCUTS]
-    assert 'Ctrl + J' in keys
-    assert 'Ctrl + T' in keys
-    assert 'Ctrl + G' in keys
-    assert 'Alt + drag' in keys
-    assert 'Ctrl + P' in keys
+    said = dict(view.shortcuts_hint.lines())
+    assert said['Ctrl + J'] == 'Show or hide the layers panel'
+    assert said['Ctrl + T'] == 'Add a text note, ready to type'
+    assert said['Ctrl + G'] == 'Group the selected items'
+    assert said['Alt + drag'] == 'Take an item out of its group'
+    assert said['Ctrl + P'] == 'Pin a note to the window, or unpin it'
+    assert said['Ctrl + F  /  F3'] == 'Find text, and jump to the next match'
     # Every shortcut says what it does
-    assert all(what for keys, what in ShortcutsHint.SHORTCUTS)
+    assert all(what for keys, what in view.shortcuts_hint.lines())
 
 
 def test_the_hint_says_what_the_shortcuts_do_now(view):
     """Ctrl+Shift+T became the task list and Alt+T the table in 9.1."""
 
-    said = dict(ShortcutsHint.SHORTCUTS)
+    said = dict(view.shortcuts_hint.lines())
     assert said['Ctrl + Shift + T'] == 'Add a task list'
     assert said['Alt + T'] == 'Add a table'
+
+
+def test_lists_what_came_after_it_was_written(view):
+    said = dict(view.shortcuts_hint.lines())
+    assert said['Ctrl + Shift + B'] == 'Bold the start of every word, or stop'
+    assert said['Ctrl + L'] == 'Show or hide the legend'
+    assert said['Ctrl + Shift + N'] == 'Add a page'
+    # What the two keys share is said once
+    assert said['Ctrl + PgDown  /  PgUp'] == (
+        'Go to the next page, or the one before')
+
+
+def test_every_command_listed_is_one_there_is():
+    """A command renamed must not leave the card asking for one gone."""
+
+    from beeref.actions.actions import actions
+    for keys, what in ShortcutsHint.SHORTCUTS:
+        if not isinstance(keys, str):
+            assert all(action_id in actions for action_id in keys), what
+
+
+def test_gives_a_shortcut_as_changed_in_the_settings(view):
+    from beeref.actions.actions import actions
+    hint = view.shortcuts_hint
+    actions['insert_text'].set_shortcuts(['Ctrl+Alt+N'])
+    hint.show_again()
+    said = dict(hint.lines())
+    assert said['Ctrl + Alt + N'] == 'Add a text note, ready to type'
+    assert 'Ctrl + T' not in said
+    assert '<b>Ctrl + Alt + N</b>' in labels(hint)
+
+
+def test_a_command_with_no_shortcut_is_left_off(view):
+    from beeref.actions.actions import actions
+    hint = view.shortcuts_hint
+    actions['crop'].set_shortcuts([])
+    hint.show_again()
+    assert 'Crop the selected image' not in dict(hint.lines()).values()
+    shown = [label.text() for label in hint.findChildren(QtWidgets.QLabel)
+             if label.isVisibleTo(hint)]
+    assert 'Crop the selected image' not in shown
+
+
+def test_a_shortcut_with_a_plus_in_it_keeps_it(view):
+    from beeref.actions.actions import actions
+    hint = view.shortcuts_hint
+    actions['group_items'].set_shortcuts(['Ctrl++'])
+    hint.show_again()
+    assert dict(hint.lines())['Ctrl + +'] == 'Group the selected items'
 
 
 def labels(hint):

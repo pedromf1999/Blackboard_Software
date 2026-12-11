@@ -16,12 +16,14 @@
 """A reminder of the main shortcuts, shown when the app starts."""
 
 import logging
+import re
 import sys
 
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
 
 from beeref import constants
+from beeref.actions.actions import actions
 from beeref.config import BeeSettings
 
 
@@ -34,21 +36,31 @@ class ShortcutsHint(QtWidgets.QWidget):
     SETTINGS_KEY = 'View/show_shortcuts_hint'
     MARGIN = 20
 
+    # What the card lists. The keys of a command are looked up each time
+    # the card is shown, so that a shortcut changed in the settings is
+    # the one it gives; those that go with the mouse cannot be changed,
+    # and are written here.
     SHORTCUTS = (
-        ('Ctrl + J', 'Show or hide the layers panel'),
-        ('Ctrl + Shift + M', 'Show or hide the Spotify player'),
-        ('Ctrl + T', 'Add a text note, ready to type'),
-        ('Ctrl + Shift + T', 'Add a task list'),
-        ('Alt + T', 'Add a table'),
-        ('Ctrl + P', 'Pin a note to the window, or unpin it'),
-        ('Ctrl + Shift + P', 'Fold the tab of pinned notes away, or back'),
-        ('Ctrl + G', 'Group the selected items'),
-        ('Ctrl + Shift + G', 'Ungroup'),
-        ('Ctrl + F  /  F3', 'Find text, and jump to the next match'),
-        ('Shift + C', 'Crop the selected image'),
+        (('show_layers',), 'Show or hide the layers panel'),
+        (('show_legend',), 'Show or hide the legend'),
+        (('show_spotify',), 'Show or hide the Spotify player'),
+        (('fast_reading',), 'Bold the start of every word, or stop'),
+        (('insert_text',), 'Add a text note, ready to type'),
+        (('insert_tasks',), 'Add a task list'),
+        (('insert_table',), 'Add a table'),
+        (('new_sheet',), 'Add a page'),
+        (('next_sheet', 'previous_sheet'),
+         'Go to the next page, or the one before'),
+        (('pin_note',), 'Pin a note to the window, or unpin it'),
+        (('fold_pinned_notes',),
+         'Fold the tab of pinned notes away, or back'),
+        (('group_items',), 'Group the selected items'),
+        (('ungroup_items',), 'Ungroup'),
+        (('find_text', 'find_next'), 'Find text, and jump to the next match'),
+        (('crop',), 'Crop the selected image'),
         ('Alt + drag', 'Take an item out of its group'),
         ('Shift + drag', 'Snap against whatever is near'),
-        ('Shift + G', 'Snap to the grid, or stop'),
+        (('snap_to_grid',), 'Snap to the grid, or stop'),
         ('Ctrl + click', 'Open a link in a text note'),
     )
 
@@ -77,10 +89,13 @@ class ShortcutsHint(QtWidgets.QWidget):
         close.clicked.connect(self.on_close_clicked)
         layout.addWidget(close, 0, 2, Qt.AlignmentFlag.AlignRight)
 
+        self.lines_shown = []
         for row, (keys, what) in enumerate(self.SHORTCUTS, start=1):
-            keys = self.keys_on_this_computer(keys)
-            layout.addWidget(QtWidgets.QLabel(f'<b>{keys}</b>'), row, 0)
-            layout.addWidget(QtWidgets.QLabel(what), row, 1, 1, 2)
+            keys_label = QtWidgets.QLabel(self)
+            what_label = QtWidgets.QLabel(what, self)
+            layout.addWidget(keys_label, row, 0)
+            layout.addWidget(what_label, row, 1, 1, 2)
+            self.lines_shown.append((keys, keys_label, what_label))
 
         self.hide_box = QtWidgets.QCheckBox("Don't show this again", self)
         # Set the state before connecting, so restoring what was chosen
@@ -90,7 +105,7 @@ class ShortcutsHint(QtWidgets.QWidget):
         layout.addWidget(self.hide_box, len(self.SHORTCUTS) + 1, 0, 1, 3)
 
         self.setLayout(layout)
-        self.adjustSize()
+        self.show_current_keys()
 
     # What a Mac's keyboard calls them. Qt hands every shortcut written
     # with Ctrl to the Command key there, clicks included.
@@ -103,6 +118,51 @@ class ShortcutsHint(QtWidgets.QWidget):
             for windows, mac in self.MAC_KEYS:
                 keys = keys.replace(windows, mac)
         return keys
+
+    def keys_of(self, keys):
+        """How the keys of a line of the card read: the shortcuts its
+        commands have now, by the names on this keyboard. None if they
+        have none."""
+
+        if isinstance(keys, str):
+            return self.keys_on_this_computer(keys)
+        said = []
+        before = None
+        for action_id in keys:
+            shortcuts = actions[action_id].get_shortcuts()
+            if not shortcuts:
+                continue
+            # The first, as the menu gives it. Split at each + with
+            # something after it, so that Ctrl++ keeps its plus
+            parts = re.split(r'\+(?=.)', shortcuts[0])
+            if before and len(parts) > 1 and parts[:-1] == before[:-1]:
+                # Ctrl + PgDown  /  PgUp: what the two share, said once
+                said.append(parts[-1])
+            else:
+                said.append(' + '.join(parts))
+            before = parts
+        if not said:
+            return None
+        return self.keys_on_this_computer('  /  '.join(said))
+
+    def show_current_keys(self):
+        """Write in the keys as they are now. A command whose shortcut
+        was taken away in the settings is left off the card."""
+
+        for keys, keys_label, what_label in self.lines_shown:
+            said = self.keys_of(keys)
+            keys_label.setText(f'<b>{said}</b>' if said else '')
+            keys_label.setVisible(bool(said))
+            what_label.setVisible(bool(said))
+        self.adjustSize()
+
+    def lines(self):
+        """What the card says, a line at a time: the keys, and what
+        they do."""
+
+        return [(self.keys_of(keys), what_label.text())
+                for keys, keys_label, what_label in self.lines_shown
+                if keys_label.isVisibleTo(self)]
 
     def on_close_clicked(self):
         logger.debug('Closing the shortcuts hint')
@@ -137,6 +197,7 @@ class ShortcutsHint(QtWidgets.QWidget):
         checkbox: that only governs whether the card greets you.
         """
 
+        self.show_current_keys()
         self.reposition()
         self.show()
         self.raise_()

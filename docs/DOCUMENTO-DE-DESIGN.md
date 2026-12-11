@@ -541,7 +541,13 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
     de uma nota (gravar, desfazer, copiar) sai sem ele, por isso o ficheiro
     é igual com e sem negrito (`reading.py`).
 - **Ecrã de boas-vindas** com os quadros recentes; cartão de atalhos ao
-  arrancar (F1 para voltar a ver).
+  arrancar (F1 para voltar a ver). O cartão vai buscar as teclas aos
+  comandos de cada vez que aparece, por isso mostra um atalho tal como foi
+  mudado em Settings → Keyboard & Mouse, e deixa de fora um comando a que
+  se tirou o atalho (`widgets/shortcuts_hint.py`). Só os de rato (Alt +
+  arrastar, Shift + arrastar, Ctrl + clique) estão escritos lá, porque não
+  se podem mudar. Quando se acrescenta um atalho que importa, junta-se ao
+  cartão o nome do comando.
 
 ## 5. Escolher, mover e redimensionar
 - Clique escolhe; **Shift junta** à seleção; **Ctrl tira**. Ctrl+A escolhe
