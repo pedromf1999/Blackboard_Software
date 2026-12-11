@@ -177,3 +177,19 @@ def test_checkbox_remembers_what_was_chosen(view):
     view.shortcuts_hint.hide_box.setChecked(True)
     fresh = ShortcutsHint(view)
     assert fresh.hide_box.isChecked() is True
+
+
+def test_draws_its_own_background(view):
+    """A plain widget ignores the background its style sheet gives it
+    unless asked: the card was words straight over the board."""
+
+    hint = view.shortcuts_hint
+    assert hint.testAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+    # And the background is the card's colour, not the board showing
+    # through: a pixel by its bottom edge, clear of words and corners
+    picture = hint.grab().toImage()
+    inside = picture.pixelColor(picture.width() // 2, picture.height() - 4)
+    color = constants.COLORS['Active:Window']
+    assert abs(inside.red() - color[0]) <= 3
+    assert abs(inside.green() - color[1]) <= 3
+    assert abs(inside.blue() - color[2]) <= 3

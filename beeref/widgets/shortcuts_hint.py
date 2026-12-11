@@ -68,6 +68,10 @@ class ShortcutsHint(QtWidgets.QWidget):
         super().__init__(parent)
         self.settings = BeeSettings()
         self.setObjectName('ShortcutsHint')
+        # A plain widget draws no background of its own, whatever its
+        # style sheet says, unless asked to: without this the card was
+        # words straight over the board, hard to read over pictures
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         color = constants.COLORS['Active:Window']
         self.setStyleSheet(
             f'#ShortcutsHint {{ background-color: rgba('
