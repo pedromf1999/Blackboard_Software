@@ -69,9 +69,12 @@ def with_anchor(func):
                 args = args[:-1]
 
         anchor = anchor or QtCore.QPointF(0, 0)
-        prev = self.mapToScene(anchor)
+        # Measured where the item's position is kept: on what holds it.
+        # Measured on the board, a stamp on a picture scaled three times
+        # slid three times too far, and grew from somewhere else.
+        prev = self.mapToParent(anchor)
         func(self, *args, **kwargs)
-        diff = self.mapToScene(anchor) - prev
+        diff = self.mapToParent(anchor) - prev
         self.setPos(self.pos() - diff)
 
     return wrapper

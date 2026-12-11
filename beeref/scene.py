@@ -1130,13 +1130,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             dy = self.on_grid(rect.top(), step) - rect.top() if step else 0
         if dx or dy:
             for item in moved:
-                parent = item.parentItem()
-                if parent is None:
-                    item.moveBy(dx, dy)
-                else:
-                    shift = (parent.mapFromScene(QtCore.QPointF(dx, dy))
-                             - parent.mapFromScene(QtCore.QPointF(0, 0)))
-                    item.moveBy(shift.x(), shift.y())
+                commands.move_on_board(item, dx, dy)
         self.drag_snap = QtCore.QPointF(dx, dy)
         self.set_snap_guides(self.snap_guides_for(
             rect.translated(dx, dy), others, reach))

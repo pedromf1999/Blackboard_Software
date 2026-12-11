@@ -111,7 +111,24 @@ class DeleteItems(QtGui.QUndoCommand):
             item.setSelected(True)
 
 
+def move_on_board(item, dx, dy):
+    """Move an item this far on the board.
+
+    Its position is kept on what holds it, which may be scaled or
+    turned: a stamp on a picture shown three times its size, moved by
+    the board's distance, went three times too far.
+    """
+
+    parent = item.parentItem()
+    if parent is not None:
+        shift = (parent.mapFromScene(QtCore.QPointF(dx, dy))
+                 - parent.mapFromScene(QtCore.QPointF(0, 0)))
+        dx, dy = shift.x(), shift.y()
+    item.moveBy(dx, dy)
+
+
 class MoveItemsBy(QtGui.QUndoCommand):
+    """Move items by a distance on the board."""
 
     def __init__(self, items, delta, ignore_first_redo=False):
         super().__init__('Move items')
@@ -124,11 +141,11 @@ class MoveItemsBy(QtGui.QUndoCommand):
             self.ignore_first_redo = False
             return
         for item in self.items:
-            item.moveBy(self.delta.x(), self.delta.y())
+            move_on_board(item, self.delta.x(), self.delta.y())
 
     def undo(self):
         for item in self.items:
-            item.moveBy(-self.delta.x(), -self.delta.y())
+            move_on_board(item, -self.delta.x(), -self.delta.y())
 
 
 class KeepGroupBoxes(QtGui.QUndoCommand):
@@ -404,7 +421,12 @@ class ArrangeItems(QtGui.QUndoCommand):
             orig_topleft = item.mapToScene(QtCore.QPointF(0, 0))
             rect_topleft = self.scene.itemsBoundingRect(
                 items=[item]).topLeft()
-            item.setPos(pos + orig_topleft - rect_topleft)
+            target = pos + orig_topleft - rect_topleft
+            # The position is kept on what holds the item -- for a stamp,
+            # a picture that may be scaled or turned
+            parent = item.parentItem()
+            item.setPos(target if parent is None
+                        else parent.mapFromScene(target))
 
     def undo(self):
         for item, pos in zip(self.items, self.old_positions):

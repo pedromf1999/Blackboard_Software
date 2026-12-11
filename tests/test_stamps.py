@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
 
 from beeref import commands, constants
 from beeref.fileio.sql import SQLiteIO
@@ -481,3 +482,100 @@ def test_dragging_a_stamp_never_takes_it_off_what_it_is_on(board):
     assert mark.parentItem() is item
     board.scene.update_group_membership([mark], detach=True)
     assert mark.parentItem() is item
+
+
+def mouse_drag(view, start, end):
+    """Drag with the mouse, from one point in the window to another."""
+
+    QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton,
+                     Qt.KeyboardModifier.NoModifier, start)
+    for step in range(1, 9):
+        point = start + (end - start) * step / 8
+        QtGui.QGuiApplication.sendEvent(view.viewport(), QtGui.QMouseEvent(
+            QtCore.QEvent.Type.MouseMove, QtCore.QPointF(point),
+            QtCore.QPointF(view.viewport().mapToGlobal(point)),
+            Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier))
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton,
+                       Qt.KeyboardModifier.NoModifier, end)
+
+
+@pytest.fixture
+def held_big(board):
+    """A stamp, chosen, on a picture shown three times its size and
+    turned, inside a group: there a distance on the board and the same
+    distance on the picture are not the same."""
+
+    item = picture(board, size=(200, 150))
+    item.setScale(3)
+    item.setRotation(30)
+    other = picture(board, pos=(900, 0))
+    select(board, [item, other])
+    board.on_action_group_items()
+    board.fitInView(board.scene.itemsBoundingRect(),
+                    Qt.AspectRatioMode.KeepAspectRatio)
+    centre = item.sceneBoundingRect().center()
+    stamp(board, BeeStampItem.CHECK, (centre.x(), centre.y()))
+    board.set_draw_tool(None)
+    [mark] = stamps_on(item)
+    select(board, [mark])
+    return mark
+
+
+def box_of(item):
+    rect = item.sceneBoundingRect()
+    return [rect.left(), rect.top(), rect.width(), rect.height()]
+
+
+def test_undoing_a_drag_puts_a_stamp_back_where_it_was(board, held_big):
+    mark = held_big
+    holder = mark.parentItem()
+    before = box_of(mark)
+    start = board.mapFromScene(mark.sceneBoundingRect().center())
+    mouse_drag(board, start, start + QtCore.QPoint(120, 60))
+    after = box_of(mark)
+    # It went where the mouse took it, and stayed on its picture
+    assert after[0] - before[0] == pytest.approx(
+        120 / board.get_scale(), abs=2 / board.get_scale())
+    assert mark.parentItem() is holder
+
+    board.undo_stack.undo()
+    assert box_of(mark) == pytest.approx(before)
+    board.undo_stack.redo()
+    assert box_of(mark) == pytest.approx(after)
+
+
+def test_stamps_put_in_a_row_stay_where_they_were_chosen(board, held_big):
+    first = held_big
+    holder = first.parentItem()
+    centre = first.sceneBoundingRect().center()
+    stamp(board, BeeStampItem.EYE, (centre.x() + 80, centre.y() + 80))
+    board.set_draw_tool(None)
+    second = next(mark for mark in stamps_on(holder) if mark is not first)
+    select(board, [first, second])
+    middle = board.scene.get_selection_center()
+
+    board.scene.arrange()
+    row = first.sceneBoundingRect().united(second.sceneBoundingRect())
+    assert row.center().x() == pytest.approx(middle.x(), abs=2)
+    assert row.center().y() == pytest.approx(middle.y(), abs=2)
+    assert (first.sceneBoundingRect().center().y()
+            == pytest.approx(second.sceneBoundingRect().center().y(), abs=1))
+
+
+def test_a_stamp_grows_from_its_corner_and_undo_shrinks_it_back(
+        board, held_big):
+    mark = held_big
+    before = box_of(mark)
+    corner = board.mapFromScene(mark.mapToScene(
+        mark.bounding_rect_unselected().bottomRight()))
+    mouse_drag(board, corner, corner + QtCore.QPoint(40, 40))
+    after = box_of(mark)
+    assert after[2] > before[2] * 1.2
+    # The top left corner stays put while the bottom right is pulled
+    assert after[:2] == pytest.approx(before[:2])
+
+    board.undo_stack.undo()
+    assert box_of(mark) == pytest.approx(before)
+    board.undo_stack.redo()
+    assert box_of(mark) == pytest.approx(after)

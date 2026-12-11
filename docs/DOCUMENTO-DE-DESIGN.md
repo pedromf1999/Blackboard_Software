@@ -1033,6 +1033,16 @@ não executar nenhum — está por resolver.
   muda de tamanho ou de grupo endireita os stamps que tem, e os dos
   elementos dentro dele (`keep_stamps_upright` em `selection.py`). Um
   quadro que nunca teve stamps não procura nenhum (`uses_stamps`).
+- **A posição de um elemento está guardada em quem o segura, não no
+  quadro** (18.7). Para um stamp, quem o segura é uma imagem que pode
+  estar ampliada ou rodada, e uma distância medida no quadro aplicada lá
+  sai multiplicada pela escala dela. Desfazer o arrastar de um stamp numa
+  imagem ampliada 3× recuava-o 3× mais do que tinha andado, e podia
+  mandá-lo para fora do ecrã, onde parecia apagado. Aumentar pelo canto
+  fazia-o escorregar, e alinhar stamps em linha atirava-os para longe.
+  Mover, aumentar, rodar e alinhar convertem agora a distância para quem
+  segura o elemento (`move_on_board` em `commands.py`, `with_anchor` em
+  `selection.py`, `ArrangeItems`), como o encaixe já fazia.
 - **Os comandos guardam o ficheiro de atalhos do computador.** São criados
   quando o programa é importado, antes de qualquer teste, e cada um abre
   logo o `KeyboardSettings.ini` de verdade. Um teste que mudava um atalho
