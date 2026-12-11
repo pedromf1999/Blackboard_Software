@@ -49,12 +49,22 @@ def settings(tmpdir):
 
 @pytest.fixture(autouse=True)
 def kbsettings(tmpdir):
+    from beeref.actions.actions import actions
     from beeref.config import KeyboardSettings
     dir_patcher = patch('beeref.config.BeeSettings.get_settings_dir',
                         return_value=tmpdir.dirname)
     dir_patcher.start()
     kbsettings = KeyboardSettings()
+    # The commands are made as the application is imported, before any
+    # test, and so hold on to the keyboard settings of this computer. A
+    # test that changed a shortcut changed the real one: Ctrl+T stopped
+    # adding a note. They keep to the test's own while it runs.
+    real = [(action, action.kb_settings) for action in actions.values()]
+    for action, _ in real:
+        action.kb_settings = kbsettings
     yield kbsettings
+    for action, settings in real:
+        action.kb_settings = settings
     kbsettings.clear()
     dir_patcher.stop()
 

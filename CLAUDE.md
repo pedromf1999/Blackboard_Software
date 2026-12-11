@@ -254,6 +254,9 @@ groups, layers -- are all done; new requests come from the owner, numbered.
   dialog appears.
 - Tests get a temporary settings folder from the autouse `settings` fixture
   in `tests/conftest.py`; never define another fixture with that name.
+  Keyboard shortcuts likewise from `kbsettings`, which also points every
+  command in `actions` at it: the commands are made at import time and
+  would otherwise write to this PC's real `KeyboardSettings.ini`.
 - The owner often runs a copy unzipped in Downloads rather than the
   installed one. When a fixed bug is reported again, first check which copy
   is running (`Get-Process Blackboard | Select Path`).

@@ -972,6 +972,12 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **Os comandos guardam o ficheiro de atalhos do computador.** São criados
+  quando o programa é importado, antes de qualquer teste, e cada um abre
+  logo o `KeyboardSettings.ini` de verdade. Um teste que mudava um atalho
+  mudava-o neste PC: em dezembro de 2026 três atalhos (Ctrl+T entre eles)
+  foram trocados assim, e repostos à mão. O `kbsettings` de `tests/conftest.py` aponta agora todos os
+  comandos para o ficheiro do teste enquanto ele corre.
 - **A letra de uma nota está em cada pedaço de texto, não na nota**
   (18.6). Uma nota aberta de um ficheiro tem "Segoe UI" escrito em cada
   pedaço (o `setHtml` do Qt põe lá o que vem no `<body>`), por isso mudar

@@ -2,7 +2,17 @@ from unittest.mock import patch
 
 from PyQt6 import QtGui
 
-from beeref.actions.actions import Action
+from beeref.actions.actions import Action, actions
+
+
+def test_the_commands_keep_their_shortcuts_in_the_tests_settings(kbsettings):
+    """Not in those of the computer the tests run on, where a test that
+    changes a shortcut would change it for good."""
+
+    assert all(action.kb_settings.fileName() == kbsettings.fileName()
+               for action in actions.values())
+    actions['insert_text'].set_shortcuts(['Ctrl+Alt+N'])
+    assert kbsettings.get_list('Actions', 'insert_text') == ['Ctrl+Alt+N']
 
 
 def test_action_str():
