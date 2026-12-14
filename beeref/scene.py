@@ -1038,7 +1038,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             return False
         if not item.shows_caption():
             return False
-        if not item.caption_rect().contains(item.mapFromScene(scene_pos)):
+        if not item.caption_area().contains(item.mapFromScene(scene_pos)):
             return False
         if not item.isSelected():
             self.deselect_all_items()

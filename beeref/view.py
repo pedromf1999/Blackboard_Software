@@ -574,7 +574,7 @@ class BeeGraphicsView(MainControlsMixin,
                 continue
             if not item.shows_caption():
                 continue
-            if item.caption_rect().contains(item.mapFromScene(scene_pos)):
+            if item.caption_area().contains(item.mapFromScene(scene_pos)):
                 return item
         return None
 

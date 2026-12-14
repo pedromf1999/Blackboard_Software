@@ -2015,8 +2015,14 @@ class ImageCaptionEditor(QtWidgets.QGraphicsTextItem):
         option.setWrapMode(QtGui.QTextOption.WrapMode.WordWrap)
         self.document().setDefaultTextOption(option)
         # From the top of the band, not centred on it: the band is
-        # built to fit these words, so there is nothing to centre in
-        self.setPos(band.x() + inset, band.y() + inset)
+        # built to fit these words, so there is nothing to centre in.
+        # On a picture seen mirrored, mirrored back with the band, so
+        # the words being typed read too; see caption_turn.
+        turn = item.caption_turn()
+        self.setTransform(QtGui.QTransform(
+            turn.m11(), turn.m12(), turn.m21(), turn.m22(), 0, 0))
+        self.setPos(turn.map(
+            QtCore.QPointF(band.x() + inset, band.y() + inset)))
 
     def paint(self, painter, option, widget):
         super().paint(painter, option, widget)
@@ -2441,6 +2447,10 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
     # with it.
     CAPTION_FRACTION = 0.04
     CAPTION_MIN_SIZE = 7
+    # Which way the caption is laid, for the way the picture is seen;
+    # see caption_side_on_board. Here, not in __init__, because Qt tells
+    # a picture it was turned while it is still being made.
+    _caption_side = 0
     # As for a group's title: past this the font engine overflows and
     # the band works out to nothing
     CAPTION_MAX_SIZE = 8000
@@ -2657,7 +2667,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
             return self.card_rect()
         rect = QtCore.QRectF(self.crop)
         if self.shows_caption():
-            rect = rect.united(self.caption_rect())
+            rect = rect.united(self.caption_area())
         return rect
 
     def pinned_width(self):
@@ -2717,8 +2727,12 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         # The caption hangs below the picture rather than over it, so
         # there has to be room under it to paint in -- and the contour
         # goes round both, so its own margin is added after that
-        rect = super().boundingRect().adjusted(
-            0, 0, 0, self.caption_height())
+        height = self.caption_height()
+        if self.caption_turn().m22() < 0:
+            # Over it, on a picture seen upside down; see caption_turn
+            rect = super().boundingRect().adjusted(0, -height, 0, 0)
+        else:
+            rect = super().boundingRect().adjusted(0, 0, 0, height)
         if self.outline_width:
             margin = self.outline_width / 2
             rect = rect.marginsAdded(
@@ -2748,7 +2762,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
 
     def search_rect(self, query):
         band = (self.card_band_rect() if self.shows_card()
-                else self.caption_rect())
+                else self.caption_area())
         return self.mapToScene(band).boundingRect()
 
     def search_line_height(self, query):
@@ -2880,11 +2894,81 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         return self.caption_text_height() + 2 * self.caption_inset()
 
     def caption_rect(self):
-        """The band along the bottom edge, hanging below the picture."""
+        """The band along the bottom edge, hanging below the picture.
+
+        As it is laid out, the words the right way round; where it is
+        drawn on a picture seen mirrored is caption_area.
+        """
 
         rect = self.crop
         return QtCore.QRectF(rect.x(), rect.bottom(),
                              rect.width(), self.caption_height())
+
+    def caption_side_on_board(self):
+        """Which way the caption has to be laid to read on the board.
+
+        0 for a picture seen the right way round: the caption is under
+        it, as written. A picture seen mirrored -- flipped itself, or in
+        a group that is -- showed its caption mirrored as well, and one
+        turned upside down -- flipped both ways, or turned past a
+        quarter -- showed it upside down above it. Of the ways it can be
+        laid, the one whose words are seen going left to right is
+        taken. 1 is mirrored across: the band stays along the bottom
+        edge and its words are mirrored back. -1 is mirrored upside
+        down and 2 turned upside down: the band goes along the top
+        edge, which is the one then seen at the bottom, and its words
+        are turned back up.
+        """
+
+        t = self.sceneTransform()
+        if t.m11() * t.m22() - t.m12() * t.m21() < 0:
+            # Mirrored back across, the words run the way the picture's
+            # own width does, backwards
+            return 1 if t.m11() <= 1e-9 else -1
+        # The picture's width seen going right to left
+        return 2 if t.m11() < -1e-9 else 0
+
+    def turned_on_board(self):
+        """Lay the caption the way that reads, once the picture is seen
+        another way round; see caption_side_on_board."""
+
+        side = self.caption_side_on_board()
+        if side == self._caption_side:
+            return
+        # Told before the band moves, as Qt wants: it finds the picture
+        # by how big it was
+        self.prepareGeometryChange()
+        self._caption_side = side
+        editor = getattr(self, 'caption_editor', None)
+        if editor is not None:
+            editor.refresh()
+        self.update()
+
+    def caption_turn(self):
+        """From the band as laid out to where it is drawn on the picture.
+
+        Nothing to do for a picture seen the right way round. For one
+        seen mirrored, a mirror of its own through the middle of the
+        picture, which undoes it; for one seen upside down, half a turn
+        about the middle; see caption_side_on_board.
+        """
+
+        side = self._caption_side
+        if side == 0:
+            return QtGui.QTransform()
+        middle = QtCore.QRectF(self.crop).center()
+        x, y = 2 * middle.x(), 2 * middle.y()
+        if side == 1:
+            return QtGui.QTransform(-1, 0, 0, 1, x, 0)
+        if side == -1:
+            return QtGui.QTransform(1, 0, 0, -1, 0, y)
+        return QtGui.QTransform(-1, 0, 0, -1, x, y)
+
+    def caption_area(self):
+        """Where the band is on the picture: under it, or over it on a
+        picture seen upside down."""
+
+        return self.caption_turn().mapRect(self.caption_rect())
 
     def caption_inset(self):
         """The gap kept round the words.
@@ -2909,10 +2993,16 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
                    band.height(), band.width() / 2)
 
     def framed_rect(self):
-        """The picture and its caption together."""
+        """The picture and its caption together, the band on whichever
+        edge it is drawn; see caption_turn."""
 
         if self.shows_card():
             return self.card_rect()
+        return self.caption_turn().mapRect(self.framed_layout())
+
+    def framed_layout(self):
+        """The picture with the band under it, as laid out."""
+
         rect = QtCore.QRectF(self.crop)
         rect.setHeight(rect.height() + self.caption_height())
         return rect
@@ -2945,7 +3035,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
 
         path = super().shape()
         if self.shows_caption():
-            path.addRect(self.caption_rect())
+            path.addRect(self.caption_area())
         return self.clipped_to_pins(path)
 
     def paint_caption(self, painter):
@@ -2955,6 +3045,9 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
             return
         band = self.caption_rect()
         painter.save()
+        # Drawn as laid out, and moved to where it reads; see
+        # caption_turn
+        painter.setTransform(self.caption_turn(), True)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QtGui.QBrush(self.caption_color))
         painter.drawPath(self.rounded_bottom_path(band))
@@ -3121,6 +3214,9 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         if (not self._caption or self.caption_editing
                 or not web_addresses(self._caption)):
             return None
+        # Back to where the words are laid out: a mirror, or half a
+        # turn, is its own undo
+        pos = self.caption_turn().map(pos)
         band = self.caption_rect()
         if not band.contains(pos):
             return None
@@ -3168,7 +3264,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         if scene is not None:
             scene.caption_item = self
             for view in scene.views():
-                view.reveal(self.mapRectToScene(self.caption_rect()))
+                view.reveal(self.mapRectToScene(self.caption_area()))
         self.update()
 
     def exit_caption_edit_mode(self, commit=True):
@@ -4283,7 +4379,9 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
             radius = self.card_radius()
             path.addRoundedRect(self.card_rect(), radius, radius)
         else:
-            path = self.rounded_bottom_path(self.framed_rect())
+            # Rounded at the band's end, wherever the band is drawn
+            path = self.caption_turn().map(
+                self.rounded_bottom_path(self.framed_layout()))
         # A stretched picture keeps an even contour; see even_stroke
         stretch = self.even_stroke(painter)
         if stretch is not None:

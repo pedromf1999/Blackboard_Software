@@ -88,14 +88,30 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
   desfazer cada. Viram tudo o que está escolhido, como as teclas. Os
   ícones (`flip_horizontal.svg`, `flip_vertical.svg`) são uma forma e o seu
   reflexo, de um lado e do outro de uma linha de pontos. A legenda de uma
-  imagem virada fica ao espelho (e por cima, de pernas para o ar, virada
-  na vertical), como já ficava com H e V.
+  imagem virada lê-se sempre, por baixo dela (19.1; ver Descrição).
 - **Descrição** (caption): faixa por baixo da imagem, com o texto a quebrar
   linha. As quebras de linha são decididas ao tamanho da própria descrição
   e mantêm-se a qualquer zoom, como nos títulos (14.4). Os links na descrição ficam sublinhados e abrem com Ctrl+clique.
   Abre-se com T ou duplo clique. Enquanto se escreve, um duplo clique
   numa palavra escolhe essa palavra (até à 18.9 fechava o Blackboard;
   ver §14).
+  - **Sempre legível** (19.1): seja como for que a imagem esteja virada
+    ou rodada, a legenda fica por baixo dela como se vê, com as letras
+    da esquerda para a direita. Antes, virada ficava ao espelho, e de
+    pernas para o ar (V, H e V, ou rodada mais de um quarto de volta)
+    ficava por cima, de pernas para o ar. A faixa é desenhada como numa
+    imagem direita e depois espelhada ou meia volta pelo meio da imagem
+    (`caption_turn`); das maneiras de a pôr escolhe-se a de letras da
+    esquerda para a direita (`caption_side_on_board`), vista no quadro,
+    por isso conta também uma imagem dentro de um grupo virado. Tudo o
+    que usa a faixa onde ela está passa por `caption_area`: desenho,
+    clique e duplo clique, links com Ctrl+clique, a linha onde se
+    escreve, o contorno, o encaixe e o separador Pins. O Qt não avisa
+    uma imagem quando o grupo que a segura vira, por isso quem vira
+    avisa o que segura (`tell_turned` em `selection.py`). Rodada à mão
+    para lá de um quarto de volta, a faixa salta para a outra aresta.
+    Nada muda no ficheiro; no BVR001 nenhuma das 137 legendas estava
+    virada.
 - Um esboço feito por cima de uma imagem fica preso a ela.
 - **Pré-visualização de links** (13.8): colar um endereço web sozinho
   (Ctrl+V) traz a imagem que o site oferece para partilhas (og:image,

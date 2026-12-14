@@ -52,6 +52,23 @@ def keep_stamps_upright(item):
             keep_stamps_upright(child)
 
 
+def tell_turned(item):
+    """Tell an item, and what it holds, that it may be seen another way
+    round on the board.
+
+    Qt tells an item when it is turned or flipped itself, but not when
+    what holds it is: a picture in a group that is flipped is seen
+    mirrored without being told. An item that cares answers to
+    turned_on_board.
+    """
+
+    turned = getattr(item, 'turned_on_board', None)
+    if turned is not None:
+        turned()
+    for child in item.childItems():
+        tell_turned(child)
+
+
 def with_anchor(func):
     """Decorator that adds an anchor parameter to transform operations.
 
@@ -1090,6 +1107,7 @@ class SelectableMixin(BaseItemMixin):
             self.scene().follow_moved_item(self)
         if change in self.TURNING_CHANGES:
             keep_stamps_upright(self)
+            tell_turned(self)
         if change == QGraphicsItem.GraphicsItemChange.ItemParentHasChanged:
             # In or out of a group: what stands on the board itself
             self.board_extent_changed()
