@@ -93,7 +93,9 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Descrição** (caption): faixa por baixo da imagem, com o texto a quebrar
   linha. As quebras de linha são decididas ao tamanho da própria descrição
   e mantêm-se a qualquer zoom, como nos títulos (14.4). Os links na descrição ficam sublinhados e abrem com Ctrl+clique.
-  Abre-se com T ou duplo clique.
+  Abre-se com T ou duplo clique. Enquanto se escreve, um duplo clique
+  numa palavra escolhe essa palavra (até à 18.9 fechava o Blackboard;
+  ver §14).
 - Um esboço feito por cima de uma imagem fica preso a ela.
 - **Pré-visualização de links** (13.8): colar um endereço web sozinho
   (Ctrl+V) traz a imagem que o site oferece para partilhas (og:image,
@@ -1045,6 +1047,19 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **Um erro que ninguém apanha fecha a aplicação.** Assim vem do BeeRef
+  (`handle_uncaught_exception` em `__main__.py`): regista o erro e manda
+  fechar. Com o quadro gravado fecha logo; com alterações por gravar, a
+  pergunta de gravar pode segurá-lo. Por isso um erro pequeno parece um
+  "crash". O registo está em `%APPDATA%\Blackboard\Blackboard.log` (o
+  Claude vê outra cópia dessa pasta; lê-se a de verdade pelo terminal).
+- **A linha onde se escreve uma legenda ou um título não é um elemento
+  do quadro** (19.0). Um duplo clique nas palavras de uma legenda, ou do
+  título de um grupo ou nota, enquanto se escreviam, caía nessa linha; o
+  quadro perguntava-lhe se abria (`is_editable`), ela não sabia responder,
+  e o erro fechava o Blackboard. Acontecia ao clicar várias vezes seguidas
+  numa legenda. Agora o duplo clique vai para a linha, que escolhe a
+  palavra, como em qualquer texto a ser escrito.
 - **O Qt não avisa um elemento quando o que o segura roda.** Um stamp
   fica direito desfazendo a rotação, o espelho e o esticar de quem o
   segura, mas só é chamado quando muda ele próprio. Quem roda, espelha,

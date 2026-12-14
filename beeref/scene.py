@@ -29,7 +29,8 @@ import rpack
 from beeref import commands
 from beeref.config import BeeSettings
 from beeref.items import (
-    item_registry, BeeErrorItem, is_stamp, size_on_board, sort_by_filename)
+    item_registry, BeeErrorItem, ImageCaptionEditor, TitleEditor, is_stamp,
+    size_on_board, sort_by_filename)
 from beeref.selection import MultiSelectItem, RubberbandItem
 
 
@@ -969,6 +970,14 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             # The tab of pinned notes is the window's: nothing to open or
             # to zoom to
             event.accept()
+            return
+        if isinstance(item, (ImageCaptionEditor, TitleEditor)):
+            # The line a caption or a title is being written in: there a
+            # double-click picks out a word, as in any words being typed.
+            # Taken for something on the board, it was asked whether it
+            # could be opened, had no answer, and the error closed the
+            # application.
+            super().mouseDoubleClickEvent(event)
             return
         if inside_group is not None:
             # The empty inside of a group is board, where a double-click
