@@ -15,11 +15,13 @@
 # You should have received a copy of the GNU General Public License
 # along with BeeRef.  If not, see <https://www.gnu.org/licenses/>.
 
+from functools import partial
 import logging
 import os
 import platform
 import signal
 import sys
+import traceback
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
@@ -61,7 +63,48 @@ class BeeRefMainWindow(QtWidgets.QMainWindow):
             if not self.restoreGeometry(geom):
                 self.resize(default_window_size)
         self.setCentralWidget(self.view)
+        # The errors already told about, and the warning on screen
+        self.errors_told = set()
+        self.error_box = None
         self.show()
+
+    def tell_about_error(self, exc_type, exc, tb):
+        """Say that something went wrong, and keep going.
+
+        An error nobody caught used to close the application, with
+        whatever was not saved; a small one, in a double-click, did
+        that for months before its cause was found. Now it is told,
+        and the board stays open. Told once per error: one that comes
+        back, as one in drawing does on every frame, is only logged.
+        And never two warnings at once.
+        """
+
+        frames = traceback.extract_tb(tb)
+        place = (frames[-1].filename, frames[-1].lineno) if frames else None
+        key = (exc_type.__name__, place)
+        if key in self.errors_told or self.error_box is not None:
+            return
+        self.errors_told.add(key)
+        box = QtWidgets.QMessageBox(
+            QtWidgets.QMessageBox.Icon.Warning, 'Something went wrong',
+            'Blackboard ran into an error, and carried on instead of '
+            'closing. What you were doing just then may not have '
+            'finished: check it, or undo it (Ctrl+Z).',
+            QtWidgets.QMessageBox.StandardButton.Ok, self)
+        box.setInformativeText(
+            f'{exc_type.__name__}: {exc}\n\n'
+            'It is also kept in the Help menu, Show Debug Log.')
+        box.setDetailedText(
+            ''.join(traceback.format_exception(exc_type, exc, tb)))
+        # Left open while working, if wanted
+        box.setWindowModality(QtCore.Qt.WindowModality.NonModal)
+        box.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.finished.connect(self.on_error_box_closed)
+        self.error_box = box
+        box.show()
+
+    def on_error_box_closed(self):
+        self.error_box = None
 
     def closeEvent(self, event):
         # Closing by the window's own button asked nothing and threw
@@ -97,10 +140,22 @@ def handle_sigint(signum, frame):
     QtWidgets.QApplication.quit()
 
 
-def handle_uncaught_exception(exc_type, exc, traceback):
-    logger.critical('Unhandled exception',
-                    exc_info=(exc_type, exc, traceback))
-    QtWidgets.QApplication.quit()
+def handle_uncaught_exception(exc_type, exc, tb):
+    logger.critical('Unhandled exception', exc_info=(exc_type, exc, tb))
+    window = None
+    if QtWidgets.QApplication.instance() is not None:
+        window = next((widget for widget
+                       in QtWidgets.QApplication.topLevelWidgets()
+                       if isinstance(widget, BeeRefMainWindow)
+                       and widget.isVisible()), None)
+    if window is None:
+        # Nothing on screen yet to go on working in
+        QtWidgets.QApplication.quit()
+        return
+    # Once what went wrong is over: a warning opened in the middle of it
+    # would run inside it, a mouse press still half handled
+    QtCore.QTimer.singleShot(
+        0, partial(window.tell_about_error, exc_type, exc, tb))
 
 
 sys.excepthook = handle_uncaught_exception

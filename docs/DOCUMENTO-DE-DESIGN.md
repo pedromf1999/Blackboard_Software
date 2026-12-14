@@ -1047,12 +1047,18 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
-- **Um erro que ninguém apanha fecha a aplicação.** Assim vem do BeeRef
-  (`handle_uncaught_exception` em `__main__.py`): regista o erro e manda
-  fechar. Com o quadro gravado fecha logo; com alterações por gravar, a
-  pergunta de gravar pode segurá-lo. Por isso um erro pequeno parece um
-  "crash". O registo está em `%APPDATA%\Blackboard\Blackboard.log` (o
-  Claude vê outra cópia dessa pasta; lê-se a de verdade pelo terminal).
+- **Um erro que ninguém apanha avisa, e o Blackboard continua** (19.1).
+  O BeeRef registava o erro e fechava a aplicação
+  (`handle_uncaught_exception` em `__main__.py`), e um erro pequeno
+  parecia um "crash": o do duplo clique na legenda fechou-a durante meses.
+  Agora fica registado na mesma e a janela mostra um aviso, "Something
+  went wrong", com o erro e os pormenores (Show Details), que pode ficar
+  aberto enquanto se trabalha. Cada erro é contado uma vez (um erro no
+  desenho repete-se a cada frame), e nunca há dois avisos ao mesmo tempo.
+  O aviso abre depois de o erro passar, não no meio dele. Sem janela
+  aberta (no arranque), fecha como antes. O registo está em
+  `%APPDATA%\Blackboard\Blackboard.log` (o Claude vê outra cópia dessa
+  pasta; lê-se a de verdade pelo terminal).
 - **A linha onde se escreve uma legenda ou um título não é um elemento
   do quadro** (19.0). Um duplo clique nas palavras de uma legenda, ou do
   título de um grupo ou nota, enquanto se escreviam, caía nessa linha; o
