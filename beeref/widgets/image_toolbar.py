@@ -62,6 +62,14 @@ class ImageToolBar(PinnedToolBar):
         self.thicker = self.add_button(
             'bigger', 'Bigger image (Ctrl++)',
             view.on_action_size_increase, repeat=True)
+        # H and V, where they can be seen: a shortcut nobody remembers
+        # is a feature nobody has
+        self.flip_across = self.add_button(
+            'flip_horizontal', 'Flip horizontally (H)',
+            view.on_action_flip_horizontally)
+        self.flip_down = self.add_button(
+            'flip_vertical', 'Flip vertically (V)',
+            view.on_action_flip_vertically)
         # Only on the picture of a pasted link: it goes back to being
         # the link as a note
         self.as_text = self.add_button(

@@ -5473,10 +5473,15 @@ class BeeGraphicsView(MainControlsMixin,
         note.setVisible(True)
         label.hide()
         if not self.pinned_note_held(note):
+            # By the corner seen at the top left, not its own top left:
+            # once flipped, that one is on the far side, and a picture
+            # flipped in the tab stood half out of it
+            transform = note.deviceTransform(self.viewportTransform())
+            seen = transform.mapRect(note.pin_rect()).topLeft()
             note.placing = True
             try:
                 self.put_on_screen(
-                    note, note.pin_rect().topLeft(), slot.topLeft())
+                    note, transform.inverted()[0].map(seen), slot.topLeft())
             finally:
                 note.placing = False
         self.clip_pinned_note(note)

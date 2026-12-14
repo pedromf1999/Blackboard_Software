@@ -82,6 +82,14 @@ Quem o usa é um designer de produto/industrial, que trabalha num quadro grande
 - **Recortar** (Shift+C), **contorno** com cor e espessura, **cinzento** (G),
   opacidade, virar (H / V), redimensionar pelos cantos (mantém a proporção) e
   esticar pelas arestas.
+- **Virar na barra** (18.9): dois botões na barra da imagem, a seguir aos
+  de tamanho, fazem o mesmo que H e V: virar na horizontal (ao espelho) e
+  na vertical (de pernas para o ar), sobre o mesmo sítio, um passo de
+  desfazer cada. Viram tudo o que está escolhido, como as teclas. Os
+  ícones (`flip_horizontal.svg`, `flip_vertical.svg`) são uma forma e o seu
+  reflexo, de um lado e do outro de uma linha de pontos. A legenda de uma
+  imagem virada fica ao espelho (e por cima, de pernas para o ar, virada
+  na vertical), como já ficava com H e V.
 - **Descrição** (caption): faixa por baixo da imagem, com o texto a quebrar
   linha. As quebras de linha são decididas ao tamanho da própria descrição
   e mantêm-se a qualquer zoom, como nos títulos (14.4). Os links na descrição ficam sublinhados e abrem com Ctrl+clique.
@@ -671,7 +679,11 @@ vai com o programa, para serem iguais no Windows e no Mac.
   (Ctrl+= / Ctrl+-) alargam-na ou estreitam-na (80 a 1200 px, sem passo de
   desfazer: é arrumar a janela). Sem pegas nem recorte enquanto afixada.
   Recolhida, a etiqueta diz a descrição (o endereço) ou o nome do
-  ficheiro. Ctrl+clique abre o link como sempre.
+  ficheiro. Ctrl+clique abre o link como sempre. **Virada** (18.9),
+  continua no seu lugar do separador: era posta pelo seu próprio canto
+  de cima à esquerda, que depois de virar fica do outro lado, e a imagem
+  saía meio para fora do separador. Agora é posta pelo canto que se vê
+  em cima à esquerda (`place_pinned_note`).
 - **Trocar entre link em texto e link com imagem mantém-no afixado**, no
   mesmo lugar do separador: a nota de um link afixada passa a imagem
   afixada, e a imagem afixada volta a nota afixada (cada uma ao tamanho do
