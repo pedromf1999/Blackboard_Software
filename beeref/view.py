@@ -341,7 +341,10 @@ class BeeGraphicsView(MainControlsMixin,
     def cancel_sample_color_mode(self):
         logger.debug('Cancel sample color mode')
         self.active_mode = None
-        self.viewport().unsetCursor()
+        # Back to the cursor of the tool in hand, not the arrow. Ctrl+Z
+        # comes through here, and left the arrow while the stamp or the
+        # pencil was still in hand, saying it had been put away.
+        self.on_cursor_cleared()
         if hasattr(self, 'sample_color_widget'):
             self.sample_color_widget.hide()
             del self.sample_color_widget

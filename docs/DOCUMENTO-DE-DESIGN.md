@@ -532,6 +532,13 @@ vai com o programa, para serem iguais no Windows e no Mac.
   pôr, Esc, voltar à barra). Com Ctrl+Z vai para o stamp posto antes, e
   sem nenhum volta para debaixo da barra. Fechada (Esc, a seta, outra
   ferramenta), abre outra vez debaixo da barra (`StampToolBar`).
+- **Ctrl+Z com a ferramenta na mão** (19.1): o cursor continua a ser o
+  stamp (ou a cruz das ferramentas de desenho). Até à 19.0 passava a
+  seta, como se a ferramenta tivesse sido guardada, mas o clique
+  seguinte ainda punha um stamp: o Ctrl+Z passa por
+  `cancel_sample_color_mode`, que tirava o cursor sem olhar para a
+  ferramenta. Desfazer um stamp mede 10 a 13 ms no BVR001, já com o
+  quadro redesenhado.
 - **Em quê:** no elemento mais de dentro onde se clica -- numa imagem
   dentro de um grupo vai para a imagem; o grupo só o recebe na faixa do
   título ou no interior vazio. Clicar num stamp põe o novo no mesmo
