@@ -213,7 +213,11 @@ class DrawToolBar(QtWidgets.QWidget):
         self.set_stamps_open(not self.stamp_bar.isVisible())
 
     def set_stamps_open(self, open_):
-        """Show or hide the strip of stamps."""
+        """Show or hide the strip of stamps.
+
+        It opens under this bar; once a stamp is put down it goes to sit
+        beside it; see StampToolBar.
+        """
 
         self.stamps.setChecked(open_)
         if open_:
@@ -222,6 +226,7 @@ class DrawToolBar(QtWidgets.QWidget):
             self.stamp_bar.raise_()
         else:
             self.stamp_bar.hide()
+            self.stamp_bar.forget_stamps()
 
     def set_shapes_open(self, open_):
         """Show or hide the strip of shapes."""
@@ -309,11 +314,69 @@ class StampToolBar(ShapeToolBar):
 
     Each drawn as it comes out on the board, rather than as a line
     drawing: the colours are what tells them apart.
+
+    Once a stamp is put down the strip goes to sit beside it, as the
+    bar of a drawing just drawn does, and follows it there. Several
+    stamps are usually put down one after another, and a different one
+    each time was a trip to the corner and back: the strip was in the
+    corner, the work under the mouse. Taken off again (Ctrl+Z), it goes
+    to the one put before, and back under the tool bar when none is
+    left.
     """
 
     # Drawn at twice the size they are shown, to stay sharp on a
     # screen with more pixels
     PICTURE_SIZE = 2 * DrawToolBar.ICON_SIZE
+
+    # Space between the strip and the stamp it sits beside, as for the
+    # bars over what is selected
+    BESIDE_GAP = 8
+
+    def __init__(self, parent, view, toolbar):
+        # The stamps put down since the strip was opened, the last one
+        # last
+        self.stamps_put = []
+        super().__init__(parent, view, toolbar)
+
+    def put_down(self, stamp):
+        """A stamp was put down: sit beside it."""
+
+        self.stamps_put.append(stamp)
+        self.reposition()
+
+    def forget_stamps(self):
+        self.stamps_put = []
+
+    def beside(self):
+        """The stamp the strip sits beside: the last one put down that
+        is still on the board, or None."""
+
+        scene = self.view.scene
+        while self.stamps_put and self.stamps_put[-1].scene() is not scene:
+            # Taken off again, or on another page
+            self.stamps_put.pop()
+        return self.stamps_put[-1] if self.stamps_put else None
+
+    def reposition(self):
+        """Beside the last stamp put down, or else under the tool bar."""
+
+        stamp = self.beside()
+        if stamp is None:
+            super().reposition()
+            return
+        self.adjustSize()
+        rect = self.view.mapFromScene(
+            stamp.sceneBoundingRect()).boundingRect()
+        area = self.parentWidget().rect()
+        # Above it, as the bars over what is selected; under it where
+        # there is no room above, and never out of the window
+        x = rect.center().x() - self.width() // 2
+        x = max(0, min(x, area.width() - self.width()))
+        y = rect.top() - self.height() - self.BESIDE_GAP
+        if y < 0:
+            y = rect.bottom() + self.BESIDE_GAP
+        y = max(0, min(y, area.height() - self.height()))
+        self.move(x, y)
 
     def make_buttons(self):
         buttons = []

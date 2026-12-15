@@ -2824,6 +2824,9 @@ class BeeGraphicsView(MainControlsMixin,
         logger.debug(f'Stamping {target} with {stamp}')
         self.undo_stack.push(commands.PutStamp(
             self.scene, stamp, target, target.mapFromScene(pos), scale))
+        if hasattr(self, 'draw_toolbar'):
+            # The other stamps come to the mouse, for the next one
+            self.draw_toolbar.stamp_bar.put_down(stamp)
 
     def on_action_text_task_numbers(self):
         """Number lines, or the tasks of a task list, or unnumber them.
@@ -4855,6 +4858,10 @@ class BeeGraphicsView(MainControlsMixin,
         self.update_group_toolbar()
         self.update_image_toolbar()
         self.update_table_toolbar()
+        toolbar = getattr(self, 'draw_toolbar', None)
+        if toolbar is not None and toolbar.stamp_bar.isVisible():
+            # Beside the last stamp put down, wherever that has gone
+            toolbar.stamp_bar.reposition()
 
     def scrollContentsBy(self, dx, dy):
         super().scrollContentsBy(dx, dy)

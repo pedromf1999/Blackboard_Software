@@ -524,6 +524,14 @@ vai com o programa, para serem iguais no Windows e no Mac.
   texto pergunta as palavras antes (oferece as últimas); sem palavras,
   não muda de ferramenta. Num texto com mais de 3 letras, o cursor mostra
   "Aa".
+- **A faixa vem para junto do rato** (19.1): abre debaixo da barra de
+  ferramentas; posto um stamp, passa a ficar logo por cima dele (por
+  baixo, se não houver espaço), como a barra de um desenho acabado de
+  fazer, e segue-o quando o quadro mexe. Pôr vários, cada um diferente,
+  era uma ida ao canto e volta por cada um (no registo do dono: escolher,
+  pôr, Esc, voltar à barra). Com Ctrl+Z vai para o stamp posto antes, e
+  sem nenhum volta para debaixo da barra. Fechada (Esc, a seta, outra
+  ferramenta), abre outra vez debaixo da barra (`StampToolBar`).
 - **Em quê:** no elemento mais de dentro onde se clica -- numa imagem
   dentro de um grupo vai para a imagem; o grupo só o recebe na faixa do
   título ou no interior vazio. Clicar num stamp põe o novo no mesmo
