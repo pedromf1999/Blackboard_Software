@@ -5171,7 +5171,35 @@ class BeeGraphicsView(MainControlsMixin,
         top = area.height() - y - size.height() if bottom else y
         left = max(0, min(left, area.width() - size.width()))
         top = max(0, min(top, area.height() - size.height()))
+        top = max(top, self.pins_tab_floor(left, size.width()))
         return QtCore.QPointF(left, top)
+
+    def tool_bar_rect(self):
+        """Where the bar of tools is in the window, in its pixels."""
+
+        toolbar = getattr(self, 'draw_toolbar', None)
+        if toolbar is None or toolbar.isHidden():
+            return QtCore.QRectF()
+        return QtCore.QRectF(toolbar.geometry()).translated(
+            -QtCore.QPointF(self.viewport().pos()))
+
+    def pins_tab_floor(self, left, width):
+        """How high the tab may go, standing this wide from here: a gap
+        under the bar of tools, if it would be under it, else the top.
+
+        The bar is a widget over the window and the tab is drawn on the
+        board, under it: dragged up behind the bar, the tab's header --
+        what it is dragged by and folded with -- was out of reach. Its
+        own place is kept, and it goes back there once the bar is not
+        in the way.
+        """
+
+        bar = self.tool_bar_rect()
+        gap = self.PINS_GAP
+        if (bar.isEmpty() or left >= bar.right() + gap
+                or left + width <= bar.left() - gap):
+            return 0
+        return bar.bottom() + gap
 
     def remember_pins_tab(self, rect):
         """Keep where the tab is, from whichever corner it is nearest.
@@ -5291,7 +5319,7 @@ class BeeGraphicsView(MainControlsMixin,
                         + 2 * pad)
             content = max(rect.bottom() for rect in rects.values())
             height = tab.HEADER + 2 * pad + content
-            limit = self.pins_tab_height_limit()
+            limit = self.pins_tab_height_limit(width)
             if height > limit:
                 # Too tall for the window: as tall as it can be, showing
                 # what is scrolled into sight; see scroll_pins
@@ -5337,13 +5365,15 @@ class BeeGraphicsView(MainControlsMixin,
             self.place_pinned_note(note, slot, folded)
         self.update_pinned_controls()
 
-    def pins_tab_height_limit(self):
+    def pins_tab_height_limit(self, width=None):
         """How tall the tab of pinned notes may be: from where its corner
         puts it to the far side of the window, a gap short of it.
 
         Never less than half the window, so that a tab dragged most of
         the way down still shows enough to work in; it is then moved up
-        to fit, as a tab too tall always was.
+        to fit, as a tab too tall always was. But never taller than the
+        room under the bar of tools, when it stands under it: see
+        pins_tab_floor.
         """
 
         area = self.viewport().rect()
@@ -5351,8 +5381,14 @@ class BeeGraphicsView(MainControlsMixin,
             away = max(0, float(self.scene.pins_tab['offset'][1]))
         except (KeyError, IndexError, TypeError, ValueError):
             away = 0
-        return max(area.height() - away - self.PINS_GAP,
-                   area.height() / 2)
+        limit = max(area.height() - away - self.PINS_GAP,
+                    area.height() / 2)
+        if width is not None:
+            left = self.pins_tab_top_left(QtCore.QSizeF(width, 0)).x()
+            floor = self.pins_tab_floor(left, width)
+            if floor:
+                limit = min(limit, area.height() - floor - self.PINS_GAP)
+        return max(limit, widgets.pinned_notes.PinsTab.HEADER)
 
     # How far a pinned note scrolls for each line a turn of the wheel
     # scrolls a page

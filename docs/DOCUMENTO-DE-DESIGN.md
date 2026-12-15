@@ -682,6 +682,14 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
 - Todas ficam num **separador "Pins"**, que se arrasta pelo cabeçalho e fica
   preso ao canto mais próximo da janela. O "–" (ou **Ctrl+Shift+P**) recolhe o
   separador.
+- **Nunca por baixo da barra de ferramentas** (19.2): a barra é um widget
+  por cima da janela e o separador é desenhado no quadro, por baixo dela.
+  Arrastado para cima até lá, o cabeçalho -- por onde se arrasta e se
+  recolhe -- ficava tapado e não havia como o tirar de lá (aconteceu no
+  BVR001). Agora, onde ficaria por baixo da barra, pára 8 px abaixo dela, e
+  a altura que pode ter conta só com o espaço daí para baixo
+  (`pins_tab_floor`). O sítio que o ficheiro guarda não muda: um quadro
+  gravado com o separador lá em cima abre com ele logo abaixo da barra.
 - **Arrumação:** cada nota fica à esquerda do separador ou a 8 px à direita de
   outra, e sobe até ficar a 8 px da que está por cima. Nunca se sobrepõem; ao
   abrir, minimizar ou alargar uma, as encostadas acompanham. Largar uma nota
