@@ -115,12 +115,15 @@ class ElsewhereBar(QtWidgets.QWidget):
         self.raise_()
 
     def reposition(self):
-        """In the middle, under the tool bar, which is in the top left
-        corner and would be in the way of anything level with it."""
+        """In the middle, at the top: under the tool bar while it lies
+        along the top, where anything level with it would crowd it."""
 
         self.adjustSize()
         parent = self.parentWidget()
+        top = self.GAP
         toolbar = getattr(self.view, 'draw_toolbar', None)
-        top = (toolbar.geometry().bottom() + self.GAP
-               if toolbar is not None else self.GAP)
+        if (toolbar is not None and not toolbar.isHidden()
+                and not toolbar.vertical
+                and toolbar.geometry().center().y() < parent.height() / 2):
+            top = toolbar.geometry().bottom() + self.GAP
         self.move(max(0, (parent.width() - self.width()) // 2), top)

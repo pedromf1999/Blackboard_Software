@@ -18,22 +18,112 @@
 import logging
 
 from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6.QtCore import Qt
 
 from beeref import constants
 from beeref.actions.actions import actions
 from beeref.assets import BeeAssets
+from beeref.config import BeeSettings
 from beeref.items import BeeDrawItem, BeeStampItem, stamp_picture
+from beeref.widgets.pinned_notes import PANEL_COLOR, PANEL_EDGE
 
 
 logger = logging.getLogger(__name__)
 
 
+def paint_box(widget, radius=8):
+    """The box a bar's buttons stand in, as the tab of pinned notes is
+    drawn: one thing to take hold of, rather than buttons loose on the
+    board."""
+
+    painter = QtGui.QPainter(widget)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    painter.setPen(QtGui.QPen(PANEL_EDGE, 1))
+    painter.setBrush(QtGui.QBrush(PANEL_COLOR))
+    painter.drawRoundedRect(
+        QtCore.QRectF(widget.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+        radius, radius)
+    painter.end()
+
+
+class ToolBarGrip(QtWidgets.QWidget):
+    """What the bar of tools is taken hold of by, to move it: two
+    columns of dots at its start, or two rows with the bar upright."""
+
+    THICKNESS = 12
+    DOT = 1.4
+    COLOR = QtGui.QColor(170, 170, 170)
+
+    def __init__(self, toolbar):
+        super().__init__(toolbar)
+        self.toolbar = toolbar
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setToolTip(
+            'Drag to move the tool bar. Let go of it against the left or '
+            'right side of the window, and it stands upright.')
+        self.set_vertical(False)
+
+    def set_vertical(self, vertical):
+        size = self.toolbar.BUTTON_SIZE
+        if vertical:
+            self.setFixedSize(size, self.THICKNESS)
+        else:
+            self.setFixedSize(self.THICKNESS, size)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self.COLOR)
+        centre = QtCore.QRectF(self.rect()).center()
+        upright = self.width() > self.height()
+        for across in (-2.5, 2.5):
+            for along in (-6, 0, 6):
+                x, y = (along, across) if upright else (across, along)
+                painter.drawEllipse(centre + QtCore.QPointF(x, y),
+                                    self.DOT, self.DOT)
+        painter.end()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.toolbar.start_moving(event.globalPosition().toPoint())
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        self.toolbar.move_to(event.globalPosition().toPoint())
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.toolbar.stop_moving()
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event):
+        # Nothing to do here, and not to reach the board behind it
+        event.accept()
+
+
 class DrawToolBar(QtWidgets.QWidget):
-    """Buttons for picking a drawing tool and its colour."""
+    """Buttons for picking a drawing tool and its colour.
+
+    In a box that can be taken by its grip and put anywhere in the
+    window; let go of against the left or right side of it, it stands
+    upright there. Where it was put is kept for this computer, from the
+    corner of the window it is nearest, as the Spotify player's is.
+    """
 
     MARGIN = 20
     BUTTON_SIZE = 34
     ICON_SIZE = 20
+    # How near the left or right side of the window the mouse has to be
+    # for the bar to stand upright against it
+    EDGE = 60
+    # Out of the way of what stands over the window, by this much
+    GAP = 6
+    PLACE_KEY = 'View/tool_bar_place'
 
     # The tools, in the order they appear
     TOOLS = (
@@ -75,11 +165,18 @@ class DrawToolBar(QtWidgets.QWidget):
         self.view = view
         self.setObjectName('DrawToolBar')
         self.buttons = {}
+        self.settings = BeeSettings()
+        self.vertical = False
+        # While it is being moved: where in the bar it was taken hold of
+        self.held_at = None
 
-        layout = QtWidgets.QHBoxLayout()
+        layout = QtWidgets.QBoxLayout(
+            QtWidgets.QBoxLayout.Direction.LeftToRight)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
 
+        self.grip = ToolBarGrip(self)
+        layout.addWidget(self.grip)
         for kind, icon, tooltip in self.TOOLS:
             layout.addWidget(self.tool_button(kind, icon, tooltip))
 
@@ -170,7 +267,119 @@ class DrawToolBar(QtWidgets.QWidget):
         # where it is next to the line it recolours
         self.setLayout(layout)
         self.update_checked(None)
+        self.set_vertical(self.remembered_place()[4])
+
+    def paintEvent(self, event):
+        paint_box(self)
+
+    def set_vertical(self, vertical):
+        """Stand upright, the buttons one under the other, or lie flat."""
+
+        self.vertical = vertical
+        self.layout().setDirection(
+            QtWidgets.QBoxLayout.Direction.TopToBottom if vertical
+            else QtWidgets.QBoxLayout.Direction.LeftToRight)
+        self.grip.set_vertical(vertical)
+        self.layout().activate()
         self.adjustSize()
+
+    def remembered_place(self):
+        """The corner it was put nearest, how far from it, and whether
+        it stands upright."""
+
+        try:
+            right, bottom, dx, dy, way = str(
+                self.settings.value(self.PLACE_KEY)).split()
+            return (right == 'right', bottom == 'bottom', int(dx), int(dy),
+                    way == 'vertical')
+        except (ValueError, TypeError):
+            # At first: lying along the top left corner
+            return False, False, self.MARGIN, self.MARGIN, False
+
+    def remember_place(self):
+        area = self.parentWidget().rect()
+        left_gap = self.x()
+        right_gap = area.width() - self.x() - self.width()
+        top_gap = self.y()
+        bottom_gap = area.height() - self.y() - self.height()
+        right = right_gap < left_gap
+        bottom = bottom_gap < top_gap
+        self.settings.setValue(self.PLACE_KEY, ' '.join((
+            'right' if right else 'left',
+            'bottom' if bottom else 'top',
+            str(max(0, right_gap if right else left_gap)),
+            str(max(0, bottom_gap if bottom else top_gap)),
+            'vertical' if self.vertical else 'horizontal')))
+
+    def kept_inside(self, point):
+        area = self.parentWidget().rect()
+        return QtCore.QPoint(
+            max(0, min(point.x(), area.width() - self.width())),
+            max(0, min(point.y(), area.height() - self.height())))
+
+    def kept_clear(self, point):
+        """Moved down out of the way of the panels' handles, which stand
+        over the window at the top of its sides, above everything."""
+
+        rect = QtCore.QRect(point, self.size())
+        handles = [getattr(self.view, name, None)
+                   for name in ('layers_handle', 'legend_handle')]
+        handles = sorted((handle.geometry() for handle in handles
+                          if handle is not None and handle.isVisible()),
+                         key=lambda geometry: geometry.top())
+        for handle in handles:
+            if rect.intersects(handle.adjusted(
+                    -self.GAP, -self.GAP, self.GAP, self.GAP)):
+                rect.moveTop(handle.bottom() + 1 + self.GAP)
+        return rect.topLeft()
+
+    def snapped(self, point):
+        """Upright, it stands against the side it is on."""
+
+        if not self.vertical:
+            return point
+        area = self.parentWidget().rect()
+        if point.x() + self.width() / 2 < area.width() / 2:
+            return QtCore.QPoint(self.MARGIN, point.y())
+        return QtCore.QPoint(area.width() - self.width() - self.MARGIN,
+                             point.y())
+
+    def start_moving(self, global_pos):
+        self.held_at = self.mapFromGlobal(global_pos)
+        self.raise_()
+
+    def move_to(self, global_pos):
+        """Follow the mouse, by where the bar was taken hold of.
+
+        Near the left or right side of the window it stands upright,
+        against that side, and lies flat again away from it. It is held
+        by its grip, which is at its start either way, so the grip stays
+        under the mouse as it turns.
+        """
+
+        if self.held_at is None:
+            return
+        parent = self.parentWidget()
+        mouse = parent.mapFromGlobal(global_pos)
+        vertical = (mouse.x() < self.EDGE
+                    or mouse.x() > parent.width() - self.EDGE)
+        if vertical != self.vertical:
+            self.set_vertical(vertical)
+            grip = self.grip.geometry()
+            self.held_at = QtCore.QPoint(
+                max(grip.left(), min(self.held_at.x(), grip.right())),
+                max(grip.top(), min(self.held_at.y(), grip.bottom())))
+        point = self.snapped(self.kept_inside(mouse - self.held_at))
+        self.move(self.kept_clear(point))
+        self.reposition_strips()
+        self.view.on_tool_bar_moved()
+
+    def stop_moving(self):
+        if self.held_at is None:
+            return
+        self.held_at = None
+        self.remember_place()
+        self.view.on_tool_bar_moved()
 
     def tool_button(self, kind, icon, tooltip, parent=None, callback=None):
         """One tool button, wherever it is going to sit.
@@ -260,9 +469,21 @@ class DrawToolBar(QtWidgets.QWidget):
             self.set_stamps_open(False)
 
     def reposition(self):
-        """Sit in the top left corner of the view."""
+        """Stand where it was put, against the corner it is nearest:
+        at first, in the top left corner of the view."""
 
-        self.move(self.MARGIN, self.MARGIN)
+        if self.held_at is None:
+            right, bottom, dx, dy, vertical = self.remembered_place()
+            if vertical != self.vertical:
+                self.set_vertical(vertical)
+            self.adjustSize()
+            area = self.parentWidget().rect()
+            x = area.width() - self.width() - dx if right else dx
+            y = area.height() - self.height() - dy if bottom else dy
+            self.move(self.kept_clear(self.kept_inside(QtCore.QPoint(x, y))))
+        self.reposition_strips()
+
+    def reposition_strips(self):
         if self.shape_bar.isVisible():
             self.shape_bar.reposition()
         if self.stamp_bar.isVisible():
@@ -270,7 +491,8 @@ class DrawToolBar(QtWidgets.QWidget):
 
 
 class ShapeToolBar(QtWidgets.QWidget):
-    """The shapes, on a strip under the tool bar.
+    """The shapes, on a strip under the tool bar -- or beside it, with
+    the bar upright, or above it, with the bar at the bottom.
 
     A sibling of the tool bar rather than a child of it: a child drawn
     outside its parent is simply clipped away.
@@ -301,15 +523,33 @@ class ShapeToolBar(QtWidgets.QWidget):
 
         return self.toolbar.shapes
 
+    def paintEvent(self, event):
+        paint_box(self)
+
     def reposition(self):
-        """Sit under the button that opened it."""
+        """Sit under the button that opened it, or beside it with the
+        bar upright -- on the side away from the edge the bar is
+        against."""
 
         self.adjustSize()
-        bar = self.toolbar
+        bar = self.toolbar.geometry()
         opener = self.opener()
-        # Lined up with its button, but never off the left edge
-        left = bar.x() + opener.x() + opener.width() - self.width()
-        self.move(max(bar.x(), left), bar.y() + bar.height() + self.GAP)
+        button = QtCore.QRect(bar.topLeft() + opener.pos(), opener.size())
+        area = self.parentWidget().rect()
+        if self.toolbar.vertical:
+            if bar.center().x() < area.width() / 2:
+                x = bar.right() + 1 + self.GAP
+            else:
+                x = bar.left() - self.GAP - self.width()
+            y = button.center().y() - self.height() // 2
+        else:
+            # Lined up with its button, but never off the bar's left end
+            x = max(bar.left(), button.right() + 1 - self.width())
+            y = bar.bottom() + 1 + self.GAP
+            if y + self.height() > area.height():
+                y = bar.top() - self.GAP - self.height()
+        self.move(max(0, min(x, area.width() - self.width())),
+                  max(0, min(y, area.height() - self.height())))
 
 
 class StampToolBar(ShapeToolBar):

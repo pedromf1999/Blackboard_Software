@@ -411,6 +411,8 @@ class BeeGraphicsView(MainControlsMixin,
             self.layers_handle.raise_()
         else:
             self.layers_handle.hide()
+        # Out of the handle's way, or back where it was put
+        self.place_tool_bar()
 
     def on_action_show_legend(self, checked):
         """Open the legend, or put it away behind its handle."""
@@ -463,6 +465,7 @@ class BeeGraphicsView(MainControlsMixin,
             self.legend_handle.raise_()
         else:
             self.legend_handle.hide()
+        self.place_tool_bar()
 
     def refresh_legend(self):
         """Follow the board's legend, however it came to change."""
@@ -4722,6 +4725,15 @@ class BeeGraphicsView(MainControlsMixin,
         # A picture of the board as it was framed no longer fits it
         self.end_quick_zoom()
         self.recalc_scene_rect()
+        if self.layers_handle.isVisible():
+            self.layers_handle.reposition()
+        if self.legend_handle.isVisible():
+            self.legend_handle.reposition()
+        toolbar = getattr(self, 'draw_toolbar', None)
+        if toolbar is not None:
+            # Kept to the corner it is nearest, out of the way of the
+            # handles, before what keeps out of its own way is placed
+            toolbar.reposition()
         self.update_pinned_toolbars()
         self.welcome_overlay.resize(self.size())
         if self.loading_overlay.isVisible():
@@ -4736,10 +4748,6 @@ class BeeGraphicsView(MainControlsMixin,
         if self.spotify_player is not None \
                 and self.spotify_player.isVisible():
             self.spotify_player.place()
-        if self.layers_handle.isVisible():
-            self.layers_handle.reposition()
-        if self.legend_handle.isVisible():
-            self.legend_handle.reposition()
 
     def pin_toolbar_to(self, toolbar, items, avoid=None):
         """Put a bar over the given items, or hide it if there are none.
@@ -5171,8 +5179,8 @@ class BeeGraphicsView(MainControlsMixin,
         top = area.height() - y - size.height() if bottom else y
         left = max(0, min(left, area.width() - size.width()))
         top = max(0, min(top, area.height() - size.height()))
-        top = max(top, self.pins_tab_floor(left, size.width()))
-        return QtCore.QPointF(left, top)
+        return self.pins_tab_clear_of_bar(
+            QtCore.QRectF(QtCore.QPointF(left, top), size)).topLeft()
 
     def tool_bar_rect(self):
         """Where the bar of tools is in the window, in its pixels."""
@@ -5183,23 +5191,72 @@ class BeeGraphicsView(MainControlsMixin,
         return QtCore.QRectF(toolbar.geometry()).translated(
             -QtCore.QPointF(self.viewport().pos()))
 
-    def pins_tab_floor(self, left, width):
-        """How high the tab may go, standing this wide from here: a gap
-        under the bar of tools, if it would be under it, else the top.
+    def pins_tab_clear_of_bar(self, rect):
+        """The tab's place, moved out from under the bar of tools.
 
         The bar is a widget over the window and the tab is drawn on the
         board, under it: dragged up behind the bar, the tab's header --
-        what it is dragged by and folded with -- was out of reach. Its
-        own place is kept, and it goes back there once the bar is not
-        in the way.
+        what it is dragged by and folded with -- was out of reach. Under
+        a bar lying flat, the tab stands a gap below it, or above it if
+        the bar is in the bottom half of the window; beside a bar
+        standing upright, on the side away from the edge it is against.
+        Its own place is kept, and it goes back there once the bar is
+        not in the way.
         """
 
         bar = self.tool_bar_rect()
         gap = self.PINS_GAP
-        if (bar.isEmpty() or left >= bar.right() + gap
+        if bar.isEmpty() or not rect.intersects(
+                bar.adjusted(-gap, -gap, gap, gap)):
+            return rect
+        rect = QtCore.QRectF(rect)
+        area = self.viewport().rect()
+        if bar.height() > bar.width():
+            if bar.center().x() < area.width() / 2:
+                rect.moveLeft(bar.right() + gap)
+            else:
+                rect.moveRight(bar.left() - gap)
+        elif bar.center().y() < area.height() / 2:
+            rect.moveTop(bar.bottom() + gap)
+        else:
+            rect.moveBottom(bar.top() - gap)
+        return rect
+
+    def pins_tab_room(self, width):
+        """How tall the tab can be for the bar of tools, standing this
+        wide where its corner puts it: the room on its side of a bar
+        lying flat across it -- None with nothing in the way, or a bar
+        it stands beside."""
+
+        bar = self.tool_bar_rect()
+        gap = self.PINS_GAP
+        left = self.pins_tab_top_left(QtCore.QSizeF(width, 0)).x()
+        if (bar.isEmpty() or bar.height() > bar.width()
+                or left >= bar.right() + gap
                 or left + width <= bar.left() - gap):
-            return 0
-        return bar.bottom() + gap
+            return None
+        area = self.viewport().rect()
+        if bar.center().y() < area.height() / 2:
+            return area.height() - bar.bottom() - 2 * gap
+        return bar.top() - 2 * gap
+
+    def on_tool_bar_moved(self):
+        """The bar of tools has been moved, or turned: what keeps out
+        of its way moves with it."""
+
+        self.place_pinned_notes()
+        bar = getattr(self, 'elsewhere_bar', None)
+        if bar is not None and not bar.isHidden():
+            bar.reposition()
+
+    def place_tool_bar(self):
+        """Put the bar of tools back in its place, as what it keeps out
+        of the way of has come or gone."""
+
+        toolbar = getattr(self, 'draw_toolbar', None)
+        if toolbar is not None:
+            toolbar.reposition()
+            self.on_tool_bar_moved()
 
     def remember_pins_tab(self, rect):
         """Keep where the tab is, from whichever corner it is nearest.
@@ -5372,8 +5429,8 @@ class BeeGraphicsView(MainControlsMixin,
         Never less than half the window, so that a tab dragged most of
         the way down still shows enough to work in; it is then moved up
         to fit, as a tab too tall always was. But never taller than the
-        room under the bar of tools, when it stands under it: see
-        pins_tab_floor.
+        room beside the bar of tools, when the bar is across it: see
+        pins_tab_room.
         """
 
         area = self.viewport().rect()
@@ -5383,11 +5440,9 @@ class BeeGraphicsView(MainControlsMixin,
             away = 0
         limit = max(area.height() - away - self.PINS_GAP,
                     area.height() / 2)
-        if width is not None:
-            left = self.pins_tab_top_left(QtCore.QSizeF(width, 0)).x()
-            floor = self.pins_tab_floor(left, width)
-            if floor:
-                limit = min(limit, area.height() - floor - self.PINS_GAP)
+        room = None if width is None else self.pins_tab_room(width)
+        if room is not None:
+            limit = min(limit, room)
         return max(limit, widgets.pinned_notes.PinsTab.HEADER)
 
     # How far a pinned note scrolls for each line a turn of the wheel

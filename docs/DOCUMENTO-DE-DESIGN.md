@@ -650,6 +650,24 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   arrastar, Shift + arrastar, Ctrl + clique) estão escritos lá, porque não
   se podem mudar. Quando se acrescenta um atalho que importa, junta-se ao
   cartão o nome do comando.
+- **Barra de ferramentas móvel** (19.2): os botões estão numa caixa, com o
+  mesmo aspeto do separador Pins, que se agarra pela **pega** de pontos no
+  início e se põe em qualquer sítio da janela. Com o rato a menos de 60 px
+  do lado esquerdo ou direito da janela fica **vertical**, encostada a esse
+  lado (a 20 px); longe dos lados volta a ficar deitada. A pega está no
+  início nos dois sentidos, por isso fica debaixo do rato ao virar. Não
+  sai da janela, e fica por baixo das pegas dos painéis (camadas,
+  legenda) quando estas estão à vista.
+  - **Onde ficou** é deste computador, não do quadro: fica nas definições
+    (`View/tool_bar_place`), contada a partir do canto da janela mais
+    perto, como o leitor do Spotify -- uma barra posta em baixo à direita
+    fica em baixo à direita quando a janela muda de tamanho. Nada muda nos
+    ficheiros. De origem: deitada no canto de cima à esquerda, como antes.
+  - **As faixas** de formas e de stamps abrem por baixo do botão; com a
+    barra em baixo, por cima; com ela vertical, ao lado, do lado de dentro
+    da janela, à altura do botão.
+  - O separador Pins e a barra "guardado noutro sítio" desviam-se dela
+    onde quer que esteja (ver §6 e §9).
 
 ## 5. Escolher, mover e redimensionar
 - Clique escolhe; **Shift junta** à seleção; **Ctrl tira**. Ctrl+A escolhe
@@ -686,10 +704,13 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   por cima da janela e o separador é desenhado no quadro, por baixo dela.
   Arrastado para cima até lá, o cabeçalho -- por onde se arrasta e se
   recolhe -- ficava tapado e não havia como o tirar de lá (aconteceu no
-  BVR001). Agora, onde ficaria por baixo da barra, pára 8 px abaixo dela, e
-  a altura que pode ter conta só com o espaço daí para baixo
-  (`pins_tab_floor`). O sítio que o ficheiro guarda não muda: um quadro
-  gravado com o separador lá em cima abre com ele logo abaixo da barra.
+  BVR001). Agora, onde ficaria por baixo da barra, pára 8 px abaixo dela
+  -- ou acima, com a barra na metade de baixo da janela, ou ao lado, do
+  lado de dentro, com ela vertical -- e a altura que pode ter conta só com
+  o espaço desse lado (`pins_tab_clear_of_bar`, `pins_tab_room`). O sítio
+  que o ficheiro guarda não muda: um quadro gravado com o separador lá em
+  cima abre com ele logo abaixo da barra, e ele volta ao seu sítio quando
+  a barra sai de lá.
 - **Arrumação:** cada nota fica à esquerda do separador ou a 8 px à direita de
   outra, e sobe até ficar a 8 px da que está por cima. Nunca se sobrepõem; ao
   abrir, minimizar ou alargar uma, as encostadas acompanham. Largar uma nota
@@ -922,7 +943,8 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   janela pergunta ao disco o tamanho e a hora do ficheiro (só isso; o
   ficheiro só é aberto, para ler a marca, quando mudam). Mudado e igual em
   duas vezes seguidas -- para não ler um ficheiro ainda a chegar --,
-  aparece uma barra por baixo da barra de ferramentas: "This board was
+  aparece uma barra ao meio, em cima (por baixo da barra de ferramentas,
+  se esta estiver deitada em cima): "This board was
   saved somewhere else", com **Reload** e ✕ ("not now", até mudar de
   novo; gravar continua a perguntar). Com alterações por gravar: **Save
   Mine as a Copy...** e **Reload, Losing Mine**. Reload lê o quadro de
