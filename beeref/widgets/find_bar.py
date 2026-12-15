@@ -54,6 +54,8 @@ class FindBar(QtWidgets.QWidget):
         ('Eye', BeeStampItem.EYE),
         ('Cross', BeeStampItem.CROSS),
         ('Check', BeeStampItem.CHECK),
+        ('Warning', BeeStampItem.WARNING),
+        ('Hourglass', BeeStampItem.HOURGLASS),
         ('Text stamp', BeeStampItem.TEXT),
     )
 

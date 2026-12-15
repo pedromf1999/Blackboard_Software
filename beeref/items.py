@@ -8464,6 +8464,15 @@ def stamp_symbol(kind, text=''):
             path.lineTo(*point)
         return round_line.createStroke(path)
 
+    def rounded(*points, radius):
+        """A shape with these corners, filled, its corners rounded."""
+
+        shape = stamp_shape(*points)
+        edge = QtGui.QPainterPathStroker()
+        edge.setWidth(2 * radius)
+        edge.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return shape.united(edge.createStroke(shape))
+
     def letters(words, height=1.0):
         font = QtGui.QFont(BeeAssets.STAND_IN_FONT)
         font.setBold(True)
@@ -8494,6 +8503,26 @@ def stamp_symbol(kind, text=''):
         iris = QtGui.QPainterPath()
         iris.addEllipse(QtCore.QPointF(0, 0), 0.18 * size, 0.18 * size)
         path = thin.createStroke(lid).united(iris)
+    elif kind == BeeStampItem.WARNING:
+        # A warning sign: the "!" in it is drawn dark, see stamp_marks
+        path = rounded((0, -0.40 * size), (0.44 * size, 0.36 * size),
+                       (-0.44 * size, 0.36 * size), radius=0.07 * size)
+    elif kind == BeeStampItem.HOURGLASS:
+        # The glass between its two ends; the sand, dark, is in
+        # stamp_marks
+        ends = QtGui.QPainterPathStroker()
+        ends.setWidth(size * 0.12)
+        ends.setCapStyle(Qt.PenCapStyle.RoundCap)
+        path = rounded((-0.25 * size, -0.40 * size),
+                       (0.25 * size, -0.40 * size), (0.05 * size, 0),
+                       (0.25 * size, 0.40 * size),
+                       (-0.25 * size, 0.40 * size), (-0.05 * size, 0),
+                       radius=0.04 * size)
+        for y in (-0.43 * size, 0.43 * size):
+            end = QtGui.QPainterPath()
+            end.moveTo(-0.30 * size, y)
+            end.lineTo(0.30 * size, y)
+            path = path.united(ends.createStroke(end))
     elif kind == BeeStampItem.TEXT:
         path = letters(text or ' ')
     else:
@@ -8502,10 +8531,58 @@ def stamp_symbol(kind, text=''):
     return path.simplified()
 
 
+def stamp_shape(*points):
+    """A closed shape through the given corners."""
+
+    path = QtGui.QPainterPath()
+    path.moveTo(*points[0])
+    for point in points[1:]:
+        path.lineTo(*point)
+    path.closeSubpath()
+    return path
+
+
+def stamp_marks(kind):
+    """What is drawn dark inside a stamp, over its colour, as its
+    outline is: the "!" of the warning, the sand in the hourglass.
+    Nothing, for the others: they are one colour and their outline.
+
+    In the same units as stamp_symbol.
+    """
+
+    size = BeeStampItem.SIZE
+    path = QtGui.QPainterPath()
+    if kind == BeeStampItem.WARNING:
+        bar = QtGui.QPainterPathStroker()
+        bar.setWidth(size * 0.13)
+        bar.setCapStyle(Qt.PenCapStyle.RoundCap)
+        stroke = QtGui.QPainterPath()
+        stroke.moveTo(0, -0.15 * size)
+        stroke.lineTo(0, 0.08 * size)
+        path = bar.createStroke(stroke)
+        path.addEllipse(QtCore.QPointF(0, 0.24 * size),
+                        0.07 * size, 0.07 * size)
+    elif kind == BeeStampItem.HOURGLASS:
+        # What is left at the top, the heap at the bottom, and the
+        # thread of sand falling between
+        thread = QtGui.QPainterPathStroker()
+        thread.setWidth(size * 0.035)
+        fall = QtGui.QPainterPath()
+        fall.moveTo(0, -0.07 * size)
+        fall.lineTo(0, 0.2 * size)
+        path = stamp_shape(
+            (-0.13 * size, -0.25 * size), (0.13 * size, -0.25 * size),
+            (0, -0.07 * size)).united(stamp_shape(
+                (-0.17 * size, 0.33 * size), (0.17 * size, 0.33 * size),
+                (0, 0.14 * size))).united(thread.createStroke(fall))
+    return path.simplified()
+
+
 @register_item
 class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
-    """A mark put on an item: a question, an eye, a cross, a tick, or a
-    few words. It goes where the item goes and stays on top of it.
+    """A mark put on an item: a question, an eye, a cross, a tick, a
+    warning, an hourglass, or a few words. It goes where the item goes
+    and stays on top of it.
 
     Held by the item it is put on, the way a picture holds what was
     sketched on it, so it is carried, copied, deleted and saved with
@@ -8521,14 +8598,18 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
     EYE = 'eye'
     CROSS = 'cross'
     CHECK = 'check'
+    WARNING = 'warning'
+    HOURGLASS = 'hourglass'
     TEXT = 'text'
-    KINDS = (QUESTION, EYE, CROSS, CHECK, TEXT)
+    KINDS = (QUESTION, EYE, CROSS, CHECK, WARNING, HOURGLASS, TEXT)
 
     NAMES = {
         QUESTION: 'Question',
         EYE: 'Eye',
         CROSS: 'Cross',
         CHECK: 'Check',
+        WARNING: 'Warning',
+        HOURGLASS: 'Hourglass',
         TEXT: 'Text',
     }
 
@@ -8540,6 +8621,8 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         EYE: (59, 158, 255),
         CROSS: (229, 72, 77),
         CHECK: (48, 164, 108),
+        WARNING: (250, 140, 30),
+        HOURGLASS: (160, 110, 235),
         TEXT: (255, 255, 255),
     }
     OUTLINE_COLOR = (20, 20, 20)
@@ -8561,10 +8644,16 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         self.init_selectable()
         self.is_editable = False
         self.kind = kind if kind in self.KINDS else self.QUESTION
+        # A kind of stamp this version does not know -- written by a
+        # later one -- shows as a question mark, but goes back into the
+        # file as it came: saved as a question mark, it was lost
+        self.stored_kind = kind if kind and isinstance(kind, str) \
+            else self.kind
         self.text = (text or '').strip()[:self.MAX_TEXT]
-        if self.kind != self.TEXT:
+        if self.kind != self.TEXT and self.stored_kind == self.kind:
             self.text = ''
         self.symbol = stamp_symbol(self.kind, self.text)
+        self.marks = stamp_marks(self.kind)
         logger.trace(f'Initialized {self}')
 
     def __str__(self):
@@ -8580,13 +8669,13 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         return cls(**kwargs.get('data', {}))
 
     def get_extra_save_data(self):
-        data = {'kind': self.kind}
-        if self.kind == self.TEXT:
+        data = {'kind': self.stored_kind}
+        if self.text:
             data['text'] = self.text
         return data
 
     def create_copy(self):
-        item = BeeStampItem(self.kind, self.text)
+        item = BeeStampItem(self.stored_kind, self.text)
         item.setPos(self.pos())
         item.setZValue(self.zValue())
         item.setScale(self.scale())
@@ -8712,6 +8801,10 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.strokePath(path, pen)
         painter.fillPath(path, QtGui.QColor(*self.COLORS[self.kind]))
+        if not self.marks.isEmpty():
+            # What is drawn dark inside it, as the outline is
+            painter.fillPath(transform.map(self.marks),
+                             QtGui.QColor(*self.OUTLINE_COLOR))
         painter.restore()
         self.paint_selectable(painter, option, widget)
 
@@ -8737,6 +8830,8 @@ def stamp_picture(kind, text='', pixels=32):
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     painter.strokePath(symbol, pen)
     painter.fillPath(symbol, QtGui.QColor(*BeeStampItem.COLORS[kind]))
+    painter.fillPath(stamp_marks(kind),
+                     QtGui.QColor(*BeeStampItem.OUTLINE_COLOR))
     painter.end()
     return picture
 

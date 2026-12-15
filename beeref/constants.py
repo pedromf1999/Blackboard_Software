@@ -27,7 +27,8 @@ PUT_DOWN_TOOLS = (TASKS_TOOL, TABLE_TOOL)
 # stamp: the part after the prefix is the kind of stamp
 STAMP_TOOL_PREFIX = 'stamp_'
 STAMP_TOOLS = tuple(STAMP_TOOL_PREFIX + kind for kind in
-                    ('question', 'eye', 'cross', 'check', 'text'))
+                    ('question', 'eye', 'cross', 'check', 'warning',
+                     'hourglass', 'text'))
 APPNAME_FULL = f'{APPNAME} Reference Image Viewer'
 
 # Blackboard's own version, unrelated to BeeRef's numbering. It goes up by

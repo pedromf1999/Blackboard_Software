@@ -62,6 +62,9 @@ class DrawToolBar(QtWidgets.QWidget):
         (BeeStampItem.EYE, 'Stamp an eye on what is clicked'),
         (BeeStampItem.CROSS, 'Stamp a cross on what is clicked'),
         (BeeStampItem.CHECK, 'Stamp a tick on what is clicked'),
+        (BeeStampItem.WARNING, 'Stamp a warning sign on what is clicked'),
+        (BeeStampItem.HOURGLASS,
+         'Stamp an hourglass on what is clicked: waiting, or under way'),
         (BeeStampItem.TEXT,
          f'Stamp a few words (up to {BeeStampItem.MAX_TEXT} letters) on '
          'what is clicked'),

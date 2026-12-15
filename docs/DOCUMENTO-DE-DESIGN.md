@@ -511,14 +511,20 @@ com um separador numa faixa no topo da janela. No código chamam-se *sheets*
 
 ### 3.6 Stamps
 Marcas postas num elemento: **ponto de interrogação** (amarelo), **olho**
-(azul), **cruz** (vermelho), **visto** (verde) e **texto** (branco, até
-10 letras). Só o símbolo, sem fundo, com um contorno escuro a seguir a
-forma, que o deixa legível em cima de uma imagem de qualquer cor. As
-formas são desenhadas pelo programa (`stamp_symbol`), as mesmas no quadro,
-nos botões e no cursor; o "?" e o texto usam a letra Blackboard Sans, que
-vai com o programa, para serem iguais no Windows e no Mac.
+(azul), **cruz** (vermelho), **visto** (verde), **aviso** (laranja, 19.1),
+**ampulheta** (roxo, 19.1) e **texto** (branco, até 10 letras). Só o
+símbolo, sem fundo, com um contorno escuro a seguir a forma, que o deixa
+legível em cima de uma imagem de qualquer cor. As formas são desenhadas
+pelo programa (`stamp_symbol`), as mesmas no quadro, nos botões e no
+cursor; o "?" e o texto usam a letra Blackboard Sans, que vai com o
+programa, para serem iguais no Windows e no Mac. O aviso e a ampulheta
+têm ainda um desenho escuro por dentro, da cor do contorno
+(`stamp_marks`): o "!" do triângulo, a areia da ampulheta (o que resta
+em cima, o monte em baixo e o fio a cair). Feito como buraco na forma,
+o "!" ficava tão grosso como o contorno e colava ao ponto.
 - **Pôr:** o botão do carimbo na barra de ferramentas abre uma faixa com
-  os cinco, como a das formas. Escolhido um, o cursor passa a ser ele e
+  os sete, como a das formas (o de texto em último). Escolhido um, o
+  cursor passa a ser ele e
   cada clique num elemento põe-lhe esse stamp, centrado no clique. A
   ferramenta fica na mão para o seguinte; Esc ou a seta guardam-na. O de
   texto pergunta as palavras antes (oferece as últimas); sem palavras,
@@ -572,6 +578,12 @@ vai com o programa, para serem iguais no Windows e no Mac.
   anteriores e o BeeRef mostram cada stamp como um aviso vermelho de
   erro** ("Item of unknown type: stamp"), solto e longe do elemento;
   gravar lá não o perde.
+- **Um tipo de stamp que a versão não conhece** (gravado por uma mais
+  nova) aparece como "?". **Até à 19.0, o aviso e a ampulheta aparecem
+  como "?", e gravar lá transforma-os em "?" de vez** -- essas versões
+  gravavam o tipo que mostravam. Desde a 19.1 o tipo é gravado como veio
+  (`stored_kind`), com as palavras que trouxer, por isso os stamps que
+  vierem depois já não se perdem assim.
 
 ## 4. Ver e navegar
 - **Zoom** com a roda (invertido de origem), suavizado ao longo de alguns
@@ -816,7 +828,7 @@ vai com o programa, para serem iguais no Windows e no Mac.
   "(not pinned)", porque não há menu à vista que o diga
   (`text_search_scope`, `in_text_search_scope`).
 - **Por stamp:** um segundo menu na barra -- **No stamp filter**, **Any
-  stamp**, ou um dos cinco. Com um escolhido, só se encontra o que tem
+  stamp**, ou um dos sete. Com um escolhido, só se encontra o que tem
   esse stamp; **sem nada escrito, percorre todos** os elementos que o têm,
   e o zoom mostra cada um inteiro, com os stamps (`zoom_to_stamped`). As
   palavras de um stamp de texto contam como palavras do elemento onde
