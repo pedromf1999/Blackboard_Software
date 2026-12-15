@@ -1078,6 +1078,23 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **O que sai do quadro tem de sair do ecrã, por mais longe que o quadro
+  vá** (19.1). Um stamp desfeito ficava desenhado até outra coisa ser
+  desenhada por cima ("demora a desaparecer"). Tirar um elemento pede ao
+  Qt que redesenhe o quadro inteiro, e o quadro, como o Qt o mede
+  (`QGraphicsScene.sceneRect`, que só cresce), inclui tudo o que lá
+  esteve. No BVR001 havia 5 stamps postos com a 18.7 e redimensionados
+  pelo canto, atirados a 10^47 a 10^296 unidades (o erro corrigido na
+  18.8; ver Stamps): o quadro media 10^301 unidades. O Qt conta o que
+  redesenha em píxeis inteiros, que acabam nos dois mil milhões, e um
+  pedido maior é largado sem aviso: nem um redesenho em 1,5 s depois de
+  cada Ctrl+Z. Agora, quando o que mudou não cabe nessa conta, redesenha-se
+  a janela toda (`repaint_beyond_count`, em `on_scene_changed`): 10 a 25
+  ms depois do Ctrl+Z. Notar que o retângulo do quadro da vista
+  (`recalc_scene_rect`, `QGraphicsView.setSceneRect`) não é o da cena; é
+  o da cena que o Qt usa para redesenhar tudo. As medidas: no ecrã, nunca
+  com `window.grab()` (que redesenha tudo e esconde o problema), mas com
+  `screen.grabWindow`, ou contando os eventos de pintura.
 - **Um erro que ninguém apanha avisa, e o Blackboard continua** (19.1).
   O BeeRef registava o erro e fechava a aplicação
   (`handle_uncaught_exception` em `__main__.py`), e um erro pequeno

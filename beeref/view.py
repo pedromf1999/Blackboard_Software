@@ -1087,6 +1087,7 @@ class BeeGraphicsView(MainControlsMixin,
         # Anything that moves or resizes an item lands here, which is
         # what keeps the bars stuck to what they act on
         self.update_pinned_toolbars()
+        self.repaint_beyond_count(region)
         if not self.scene.items():
             logger.debug('No items in scene')
             self.setTransform(QtGui.QTransform())
@@ -1111,6 +1112,28 @@ class BeeGraphicsView(MainControlsMixin,
             self.welcome_overlay.hide()
             self.actiongroup_set_enabled('active_when_items_in_scene', True)
         self.recalc_scene_rect()
+
+    def repaint_beyond_count(self, region):
+        """Repaint the whole window for a change Qt cannot count in it.
+
+        Qt repaints what changed by turning it into the window's pixels,
+        in whole numbers, which run out at two thousand million; a
+        change reaching further is dropped without a word. Taking
+        anything off the board asks for the whole board to be repainted,
+        and the board as Qt measures it takes in everything that was
+        ever on it. On the real board, stamps thrown far away by 18.7
+        made that 10^301 units across, and a stamp undone stayed on the
+        screen until something else was drawn where it had been.
+        """
+
+        transform = self.viewportTransform()
+        # None when called by hand, as a board finishes loading
+        for rect in region or ():
+            seen = transform.mapRect(rect)
+            if max(abs(seen.left()), abs(seen.right()), abs(seen.top()),
+                   abs(seen.bottom())) > self.PIXEL_LIMIT:
+                self.viewport().update()
+                return
 
     def on_can_redo_changed(self, can_redo):
         self.actiongroup_set_enabled('active_when_can_redo', can_redo)
