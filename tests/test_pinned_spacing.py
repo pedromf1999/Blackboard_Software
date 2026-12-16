@@ -156,13 +156,19 @@ def test_its_buttons_take_no_room(board):
         abs=1)
 
 
-def test_too_far_from_the_tab_it_goes_back(board):
+def test_too_far_from_the_tab_it_comes_out_onto_the_board(board):
     first, second = pinned(board, 'first', 'second')
     place = shown(board, second)
+    let_go = place.topLeft() - QtCore.QPointF(500, 0)
 
-    move_to(board, second, place.topLeft() - QtCore.QPointF(500, 0))
+    move_to(board, second, let_go)
 
-    assert shown(board, second).topLeft() == place.topLeft()
+    # Unpinned where it was let go of; see test_unpin_by_drag
+    assert second.is_pinned is False
+    assert first.is_pinned is True
+    where = second.screen_rect(board).topLeft()
+    assert abs(where.x() - let_go.x()) < 1.5
+    assert abs(where.y() - let_go.y()) < 1.5
 
 
 def test_where_it_would_go_is_shown_while_it_is_in_hand(board):

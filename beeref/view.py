@@ -5004,11 +5004,15 @@ class BeeGraphicsView(MainControlsMixin,
         item.setScale(self.pinned_scale(item))
         self.place_pinned_notes()
 
-    def unpin_note(self, item):
+    def unpin_note(self, item, at=None):
         """Put a pinned note back on the board, where it is seen.
 
         At the size it had on the board before it was pinned; or, pinned
         in a version that did not keep that, at the size it is seen.
+        Dragged out of the tab and let go of, with its top left at ``at``
+        in the window's pixels: there, at the size it was seen in hand --
+        what was let go of is what lands, rather than a note that jumps
+        to another size, as small as a speck at some zooms.
         Whatever stood beside it in the tab now stands beside what it
         stood beside, and closes up the gap it leaves.
         """
@@ -5025,10 +5029,14 @@ class BeeGraphicsView(MainControlsMixin,
             except (TypeError, ValueError):
                 board_scale = 0
         before = item.screen_rect(self)
+        if at is not None:
+            before.moveTopLeft(QtCore.QPointF(at))
         on_screen = item.scale()
         item.set_pin(None)
-        item.setScale(board_scale if board_scale and board_scale > 0
-                      else on_screen / self.get_scale())
+        if at is None and board_scale and board_scale > 0:
+            item.setScale(board_scale)
+        else:
+            item.setScale(on_screen / self.get_scale())
         item.bring_to_front()
         after = item.screen_rect(self)
         item.setPos(item.pos()
@@ -5710,6 +5718,12 @@ class BeeGraphicsView(MainControlsMixin,
 
         Returns ``(plan, hint)``, or None where it would only go back
         to its place. The plan is one of
+            ('board',)          its middle is out over the board, away
+                                from the tab: it is unpinned, and left
+                                there -- with no hint, as it is seen
+                                where it goes. Its middle, not all of it:
+                                a big note would have to be taken a long
+                                way to be clear of the tab
             ('swap', other)     its middle is over another note: the two
                                 swap places
             ('place', notes, anchors)
@@ -5737,8 +5751,8 @@ class BeeGraphicsView(MainControlsMixin,
         # A little way out of the tab still counts: room to put a note
         # under the lowest, or beside the one furthest right
         near = tab.adjusted(-5 * gap, -5 * gap, 5 * gap, 5 * gap)
-        if not dragged.intersects(near):
-            return None
+        if not near.contains(middle):
+            return ('board',), None
 
         origin = self.pin_origin
         rects = {other: slot.translated(-origin.x(), -origin.y())
@@ -5779,7 +5793,7 @@ class BeeGraphicsView(MainControlsMixin,
             return
         drop = self.pin_drop(note)
         self.pin_drop_plan = (note, drop[0]) if drop is not None else None
-        if drop is None:
+        if drop is None or drop[1] is None:
             tab.set_drop_hint(None)
             return
         plan, hint = drop
@@ -5790,9 +5804,11 @@ class BeeGraphicsView(MainControlsMixin,
         """A pinned note let go of: put it where the tab showed it going.
 
         Onto another note, the two swap places; at the tab, it stands
-        against the notes there, a gap away -- see pin_drop. Anywhere
-        else, it goes back to its place. Rearranging the window, not the
-        board: not a step to undo.
+        against the notes there, a gap away -- see pin_drop. Rearranging
+        the window, not the board: not a step to undo. Out over the
+        board, away from the tab, it is unpinned and left where it was
+        let go of, at the size it was seen: that is a step to undo, as
+        unpinning is.
         """
 
         planned = getattr(self, 'pin_drop_plan', None)
@@ -5802,6 +5818,14 @@ class BeeGraphicsView(MainControlsMixin,
             drop = self.pin_drop(note)
             plan = drop[0] if drop is not None else None
         self.pin_drop_plan = None
+        if plan is not None and plan[0] == 'board':
+            # Its top left where it is seen: the note, or its label
+            at = self.pinned_element_rect(note).topLeft()
+            self.undo_stack.push(commands.PinNotes(
+                self, [note], False, places={note: at}))
+            self.update_text_toolbar()
+            self.update_pinned_toolbars()
+            return
         if plan is not None and plan[0] == 'swap':
             other = plan[1]
             # Each takes the other's number and what it stood beside;

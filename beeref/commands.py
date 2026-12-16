@@ -896,11 +896,14 @@ class PinNotes(QtGui.QUndoCommand):
     a board that may have been moved about in between.
     """
 
-    def __init__(self, view, items, pinned):
+    def __init__(self, view, items, pinned, places=None):
         super().__init__('Pin to the window' if pinned else 'Unpin')
         self.view = view
         self.items = list(items)
         self.pinned = pinned
+        # Put back on the board: where in the window each one's top left
+        # goes, if not where it is seen -- see BeeGraphicsView.unpin_note
+        self.places = places or {}
         self.before = [self.state_of(item) for item in self.items]
         self.after = None
 
@@ -918,7 +921,7 @@ class PinNotes(QtGui.QUndoCommand):
                 if self.pinned:
                     self.view.pin_note(item)
                 else:
-                    self.view.unpin_note(item)
+                    self.view.unpin_note(item, self.places.get(item))
             self.after = [self.state_of(item) for item in self.items]
         else:
             self.restore(self.after)

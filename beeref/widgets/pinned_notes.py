@@ -444,7 +444,8 @@ class PinnedNoteLabel(QtWidgets.QToolButton):
 
     Its title, or failing that its first line, in the colour of its
     title band. A click opens the note out again; a drag onto another
-    note in the tab swaps the two.
+    note in the tab swaps the two, and one out onto the board unpins it
+    there.
     """
 
     MAX_CHARS = 32
@@ -460,7 +461,8 @@ class PinnedNoteLabel(QtWidgets.QToolButton):
         self.setIconSize(QtCore.QSize(self.ICON_SIZE, self.ICON_SIZE))
         self.setToolTip(
             'Open the pinned note, or drag it: onto another to swap them,'
-            ' or anywhere in the tab to stand it there')
+            ' anywhere in the tab to stand it there, or out onto the'
+            ' board to unpin it there')
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.clicked.connect(self.on_open)
         # Where a press started, and where the label was then, while the

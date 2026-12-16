@@ -715,6 +715,21 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   outra, e sobe até ficar a 8 px da que está por cima. Nunca se sobrepõem; ao
   abrir, minimizar ou alargar uma, as encostadas acompanham. Largar uma nota
   em cima de outra troca-as; o separador mostra onde vai ficar.
+- **Arrastar para fora desafixa** (19.3): largada com o meio fora do
+  separador (mais de 40 px dele), a nota sai dos Pins e fica no quadro
+  exatamente onde foi largada, com o tamanho com que se via na mão -- não
+  o que tinha no quadro antes de ser afixada, que com outro zoom pode ser
+  um pontinho ou enorme. Conta o meio e não a nota toda porque uma nota
+  larga (a "Workload" do BVR001) teria de ir muito longe para sair do
+  separador por inteiro. Com o meio ainda junto ao separador, fica
+  afixada e arruma-se como antes; o separador não mostra onde vai ficar
+  enquanto ela está fora, porque se vê onde fica. É um passo de anular,
+  como desafixar: Ctrl+Z devolve-a ao seu lugar nos Pins. Uma etiqueta
+  (nota minimizada) arrastada para fora sai aberta, com o canto onde a
+  etiqueta foi largada. Antes, largada longe, voltava ao seu lugar. O
+  botão de desafixar e o Ctrl+P continuam a pô-la onde se vê, com o
+  tamanho que tinha no quadro (`pin_drop` → `('board',)`,
+  `drop_pinned_note`, `unpin_note(item, at)`).
 - Cada nota **minimiza** para uma etiqueta com a cor do título.
 - Os botões de minimizar e desafixar **aparecem ao passar o rato**, dentro da
   faixa do título (ou no canto, sem título).

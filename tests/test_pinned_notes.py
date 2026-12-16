@@ -110,7 +110,7 @@ def test_dragged_onto_another_the_two_swap_and_it_is_no_edit(board):
     assert board.undo_stack.count() == steps
 
 
-def test_dragged_nowhere_in_particular_it_goes_back(board):
+def test_dragged_a_little_within_the_tab_it_goes_back(board):
     first = note_at(board, QtCore.QPoint(100, 120), text='first')
     second = note_at(board, QtCore.QPoint(100, 300), text='second')
     pin(board, first)
@@ -119,7 +119,8 @@ def test_dragged_nowhere_in_particular_it_goes_back(board):
     board.scene.clearSelection()
 
     start = place.center().toPoint()
-    drag(board.viewport(), start, QtCore.QPoint(150, 600))
+    drag(board.viewport(), start, start + QtCore.QPoint(-12, 10))
+    assert first.is_pinned
     assert first.pin['order'] == 0
     assert close(first.screen_rect(board).topLeft(), place.topLeft())
 
