@@ -530,6 +530,31 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   texto pergunta as palavras antes (oferece as últimas); sem palavras,
   não muda de ferramenta. Num texto com mais de 3 letras, o cursor mostra
   "Aa".
+- **Stamps de palavras guardados** (19.4): a janela que pede as palavras
+  tem "Save in this board", ligado de origem; as palavras ficam numa
+  lista do quadro. Com a lista não vazia, o "Aa" abre um menu por baixo
+  dele: as palavras guardadas (a que está na mão com um visto -- só
+  essa, porque uma caixa vazia ao lado de cada uma fazia a lista parecer
+  um formulário), depois "New Word Stamp..." (a janela de sempre; a
+  palavra nova vai para o fim da lista) e "Remove Saved Stamp", com cada
+  uma. Escolher uma põe-na na mão sem perguntar nada; clicar fora do
+  menu não muda nada. Com a lista vazia, o "Aa" vai direto à janela,
+  como antes. A janela já não oferece as últimas palavras se estiverem
+  na lista: estão a um clique no menu. Uma palavra repetida fica uma vez
+  só.
+  - **É do quadro** (escolha do dono, em vez de ficar no computador):
+    a mesma lista em todas as páginas, gravada no ficheiro, e por isso
+    igual nos dois computadores. Juntar ou tirar palavras não é um passo
+    de anular, como mudar o nome de uma página; põe o `*` no título.
+    Um quadro novo começa sem nenhuma (`SheetBook.stamp_words`,
+    `choose_stamp_text`, `widgets/stamp_words.py`).
+  - **No ficheiro:** a chave `stamp_words` da tabela `blackboard_meta`,
+    uma lista JSON, só num quadro que tenha alguma -- tirada a última, a
+    chave sai. Ao abrir, fica só o que for texto não vazio, uma vez cada;
+    uma lista ilegível abre o quadro sem nenhuma. **Compatibilidade:** as
+    versões até à 19.3 ignoram a lista. Gravar lá por cima do mesmo
+    ficheiro deixa-a como estava; "Save As" numa dessas versões
+    perde-a.
 - **A faixa vem para junto do rato** (19.1): abre debaixo da barra de
   ferramentas; posto um stamp, passa a ficar logo por cima dele (por
   baixo, se não houver espaço), como a barra de um desenho acabado de

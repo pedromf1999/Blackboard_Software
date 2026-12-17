@@ -46,7 +46,8 @@ from .errors import BeeFileIOError, IMG_LOADING_ERROR_MSG
 from .schema import (SCHEMA, USER_VERSION, MIGRATIONS, APPLICATION_ID,
                      META_TABLE, META_VERSION_KEY,
                      META_THUMBNAIL_KEY, META_LEGEND_KEY, META_PINS_TAB_KEY,
-                     META_SAVE_MARK_KEY, META_SHEETS_KEY, ITEM_SHEETS_TABLE)
+                     META_SAVE_MARK_KEY, META_SHEETS_KEY, ITEM_SHEETS_TABLE,
+                     META_STAMP_WORDS_KEY)
 
 
 logger = logging.getLogger(__name__)
@@ -257,6 +258,17 @@ class SQLiteIO:
                 'VALUES (?, ?)',
                 (META_SAVE_MARK_KEY, self.mark))
         if self.book is not None:
+            # Taken out once none are left, so that removing the last
+            # one is saved too
+            words = self.book.stamp_words
+            if words:
+                self.ex(
+                    'INSERT OR REPLACE INTO blackboard_meta (key, value) '
+                    'VALUES (?, ?)',
+                    (META_STAMP_WORDS_KEY, json.dumps(words)))
+            else:
+                self.ex('DELETE FROM blackboard_meta WHERE key=?',
+                        (META_STAMP_WORDS_KEY,))
             sheets = self.book.to_save()
             if sheets is None:
                 self.ex('DELETE FROM blackboard_meta WHERE key=?',
@@ -362,6 +374,34 @@ class SQLiteIO:
         except (ValueError, TypeError):
             logger.debug(f'Unreadable thumbnail in {self.filename}')
             return None
+
+    def read_stamp_words(self):
+        """The words kept for text stamps, or none.
+
+        Only words, each once: anything else is left out, so that the
+        board still opens whatever is wrong with the list.
+        """
+
+        table = self.fetchone(
+            "SELECT name FROM sqlite_master "
+            "WHERE type='table' AND name='blackboard_meta'")
+        if not table:
+            return []
+        row = self.fetchone(
+            'SELECT value FROM blackboard_meta WHERE key=?',
+            (META_STAMP_WORDS_KEY,))
+        if not row or not row[0]:
+            return []
+        try:
+            saved = json.loads(row[0])
+        except ValueError:
+            logger.debug(f'Unreadable stamp words in {self.filename}')
+            return []
+        words = []
+        for word in saved if isinstance(saved, list) else []:
+            if isinstance(word, str) and word.strip() and word not in words:
+                words.append(word)
+        return words
 
     def read_legend(self):
         """The legend saved with the board, or an empty one."""
@@ -548,6 +588,8 @@ class SQLiteIO:
             self.scene.pins_tab = self.read_pins_tab(self.scene.PINS_TAB)
         if self.book is not None:
             self.item_sheets = self.read_item_sheets()
+            # Plain words: fine to hand over from the loading thread
+            self.book.stamp_words = self.read_stamp_words()
         if self.worker:
             self.worker.begin_processing.emit(self.count_rows())
 

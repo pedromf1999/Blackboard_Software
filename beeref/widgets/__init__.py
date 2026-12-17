@@ -41,6 +41,7 @@ from beeref.widgets import (  # noqa: F401
     sheet_tabs,
     shortcuts_hint,
     spotify_player,
+    stamp_words,
     table_toolbar,
     text_toolbar,
     welcome_overlay,

@@ -66,6 +66,9 @@ class SheetBook:
         self.changed = False
         # Which sheet the file was last saved on, to go to once read
         self.saved_current = None
+        # The words kept for text stamps, for the whole board; see
+        # BeeGraphicsView.choose_stamp_text
+        self.stamp_words = []
         self.current = self.add()
         self.changed = False
 
@@ -142,6 +145,7 @@ class SheetBook:
         sheet.view_state = None
         self.next_id = 2
         self.saved_current = None
+        self.stamp_words = []
         self.changed = False
 
     def is_plain(self):

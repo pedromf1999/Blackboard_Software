@@ -2800,12 +2800,12 @@ class BeeGraphicsView(MainControlsMixin,
     def on_stamp_button(self, kind):
         """A stamp on the strip of stamps: the tool that puts it down.
 
-        The text stamp asks for its words first, offering the last ones,
-        and stays put if none are given.
+        The text stamp has its words chosen first, and stays put if none
+        are.
         """
 
         if kind == BeeStampItem.TEXT:
-            text = self.ask_stamp_text()
+            text = self.choose_stamp_text()
             if not text:
                 if hasattr(self, 'draw_toolbar'):
                     self.draw_toolbar.update_checked(self.draw_tool)
@@ -2813,21 +2813,76 @@ class BeeGraphicsView(MainControlsMixin,
             self.stamp_text = text
         self.set_draw_tool(constants.STAMP_TOOL_PREFIX + kind)
 
-    def ask_stamp_text(self):
-        """The words for a text stamp, or '' if none were given."""
+    def choose_stamp_text(self):
+        """The words for a text stamp, or '' if none were chosen.
 
-        dialog = QtWidgets.QInputDialog(self)
-        dialog.setWindowTitle('Text Stamp')
-        dialog.setLabelText(
-            f'Up to {BeeStampItem.MAX_TEXT} letters, put on whatever '
-            'is clicked:')
-        dialog.setTextValue(self.stamp_text)
-        line = dialog.findChild(QtWidgets.QLineEdit)
-        if line is not None:
-            line.setMaxLength(BeeStampItem.MAX_TEXT)
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        The words the board keeps come in a menu under the button, the
+        ones in hand ticked, with new words and taking some off the list
+        after them. With none kept yet, straight to asking for new ones.
+        The list is the board's, for all its pages, and saved with it.
+        """
+
+        kept = self.sheets.stamp_words
+        if not kept:
+            return self.new_stamp_text()
+        menu = widgets.stamp_words.stamp_words_menu(
+            self, kept, self.stamp_text)
+        chosen = menu.exec(self.stamp_menu_place())
+        if chosen is None:
             return ''
-        return dialog.textValue().strip()[:BeeStampItem.MAX_TEXT]
+        what, words = chosen.data()
+        if what == widgets.stamp_words.USE:
+            return words
+        if what == widgets.stamp_words.NEW:
+            return self.new_stamp_text()
+        if what == widgets.stamp_words.REMOVE:
+            self.forget_stamp_words(words)
+        return ''
+
+    def stamp_menu_place(self):
+        """Under the text stamp's button, or else at the mouse."""
+
+        toolbar = getattr(self, 'draw_toolbar', None)
+        button = toolbar and toolbar.buttons.get(
+            constants.STAMP_TOOL_PREFIX + BeeStampItem.TEXT)
+        if button is not None and button.isVisible():
+            return button.mapToGlobal(QtCore.QPoint(0, button.height()))
+        return QtGui.QCursor.pos()
+
+    def new_stamp_text(self):
+        """New words for a text stamp, kept by the board if so wished;
+        '' if none were given."""
+
+        words, keep = self.ask_stamp_text()
+        if words and keep:
+            self.keep_stamp_words(words)
+        return words
+
+    def ask_stamp_text(self):
+        """The words for a text stamp, and whether to keep them; ('',
+        False) if none were given.
+
+        The last words used are offered, unless the board keeps them
+        already: then they are a pick from the menu away.
+        """
+
+        offered = self.stamp_text
+        if offered in self.sheets.stamp_words:
+            offered = ''
+        dialog = widgets.stamp_words.StampWordsDialog(self, offered)
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return '', False
+        return dialog.words(), dialog.keep.isChecked()
+
+    def keep_stamp_words(self, words):
+        if words not in self.sheets.stamp_words:
+            self.sheets.stamp_words.append(words)
+            self.sheets_changed()
+
+    def forget_stamp_words(self, words):
+        if words in self.sheets.stamp_words:
+            self.sheets.stamp_words.remove(words)
+            self.sheets_changed()
 
     def stamp_at(self, point):
         """Put the stamp of the tool in use where the board was clicked.

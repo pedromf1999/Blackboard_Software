@@ -157,7 +157,7 @@ class DrawToolBar(QtWidgets.QWidget):
          'Stamp an hourglass on what is clicked: waiting, or under way'),
         (BeeStampItem.TEXT,
          f'Stamp a few words (up to {BeeStampItem.MAX_TEXT} letters) on '
-         'what is clicked'),
+         'what is clicked; words saved in the board are offered here'),
     )
 
     def __init__(self, parent, view):

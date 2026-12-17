@@ -321,13 +321,14 @@ def test_the_tool_bar_opens_a_strip_of_stamps(board):
 def test_the_text_stamp_asks_for_its_words(board):
     toolbar = board.draw_toolbar
     toolbar.stamps.click()
-    with patch.object(board, 'ask_stamp_text', return_value='Later'):
+    with patch.object(board, 'ask_stamp_text',
+                      return_value=('Later', False)):
         toolbar.buttons[constants.STAMP_TOOL_PREFIX + 'text'].click()
     assert board.draw_tool == constants.STAMP_TOOL_PREFIX + 'text'
     assert board.stamp_text == 'Later'
 
     board.set_draw_tool(None)
-    with patch.object(board, 'ask_stamp_text', return_value=''):
+    with patch.object(board, 'ask_stamp_text', return_value=('', False)):
         toolbar.buttons[constants.STAMP_TOOL_PREFIX + 'text'].click()
     # Nothing given, nothing to stamp with
     assert board.draw_tool is None

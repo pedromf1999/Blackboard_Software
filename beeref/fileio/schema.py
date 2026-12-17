@@ -63,6 +63,10 @@ META_SAVE_MARK_KEY = 'save_mark'
 # pinned notes tab of each but the first, which has those where they
 # always were. Only in a file with something to say about them.
 META_SHEETS_KEY = 'sheets'
+# The words kept for text stamps, offered when the text stamp is picked,
+# as a JSON list: one list for the whole board, all its pages. Only in a
+# file with some kept.
+META_STAMP_WORDS_KEY = 'stamp_words'
 
 # Which page each item is on, for every page but the first: an item with
 # no row here is on the first, so a version that knows nothing of pages
