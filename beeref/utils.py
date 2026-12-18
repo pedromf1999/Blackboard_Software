@@ -14,6 +14,7 @@
 # along with BeeRef.  If not, see <https://www.gnu.org/licenses/>.
 
 from collections import OrderedDict
+import datetime
 import re
 
 from PyQt6 import QtCore, QtGui
@@ -161,3 +162,10 @@ class ActionList(OrderedDict):
         if isinstance(key, int):
             key = list(self.keys())[key]
         return super().__getitem__(key)
+
+
+def date_now():
+    """This moment, as the dates items keep are written: to the second,
+    in the computer's own time."""
+
+    return datetime.datetime.now().isoformat(timespec='seconds')

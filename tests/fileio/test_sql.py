@@ -331,6 +331,9 @@ def test_sqliteio_write_inserts_new_pixmap_item_png(tmpfile, view):
         'outline_color': [235, 235, 235, 255],
         'caption': '',
         'caption_color': [52, 52, 52, 255],
+        # When the picture was added, from 19.4
+        'created': item.created,
+        'modified': item.created,
     }
     assert result[7] == 'pixmap'
     assert result[8] == b'abc'
@@ -454,6 +457,9 @@ def test_sqliteio_write_updates_existing_pixmap_item(tmpfile, view):
         'outline_color': [235, 235, 235, 255],
         'caption': '',
         'caption_color': [52, 52, 52, 255],
+        # When the picture was added, from 19.4
+        'created': item.created,
+        'modified': item.created,
     }
     assert result[7] == b'abc'
 
@@ -504,6 +510,9 @@ def test_sqliteio_write_keeps_pixmap_item_of_error_item(tmpfile, view):
         'outline_color': [235, 235, 235, 255],
         'caption': '',
         'caption_color': [52, 52, 52, 255],
+        # When the picture was added, from 19.4
+        'created': item.created,
+        'modified': item.created,
     }
     assert result[7] == b'abc'
 

@@ -36,7 +36,7 @@ from beeref.config import BeeSettings
 from beeref.constants import COLORS, CORNER_RADIUS
 from beeref.selection import SelectableMixin
 from beeref.spelling import speller
-from beeref.utils import blend_over, readable_grey
+from beeref.utils import blend_over, date_now, readable_grey
 
 
 logger = logging.getLogger(__name__)
@@ -404,6 +404,46 @@ class BeeItemMixin(SelectableMixin):
     # back to a description of their contents when this isn't set.
     name = None
 
+    # When the item was made, and when what it says last changed: text
+    # as date_now writes it, or None where nobody knows -- anything made
+    # before 19.4, when only groups kept dates. Read by people in the
+    # layers panel, and by Claude through the board's MCP; changed by
+    # the commands that change words, see commands.EditDates. Groups
+    # keep theirs their own way, and so leave this False.
+    KEEPS_DATES = True
+    created = None
+    modified = None
+
+    def init_dates(self):
+        """Made just now: a file read later says otherwise, if it does;
+        see update_from_data."""
+
+        self.created = self.modified = date_now()
+
+    def copy_dates(self, original):
+        """A copy says what the original says, written when it was."""
+
+        self.created = original.created
+        self.modified = original.modified
+
+    @staticmethod
+    def format_date(value):
+        """A stored date as something readable, for the layers panel."""
+
+        if not value:
+            return 'unknown'
+        try:
+            return datetime.datetime.fromisoformat(value).strftime(
+                '%d %b %Y, %H:%M')
+        except ValueError:
+            return value
+
+    def get_details(self):
+        """The item's dates, shown in the layers panel."""
+
+        return (f'Created: {self.format_date(self.created)}\n'
+                f'Last edited: {self.format_date(self.modified)}')
+
     def even_stroke(self, painter):
         """Move the painter to a space whose axes scale alike.
 
@@ -469,6 +509,13 @@ class BeeItemMixin(SelectableMixin):
         data = self.get_extra_save_data()
         if self.name:
             data['name'] = self.name
+        if self.KEEPS_DATES and (self.created or self.modified):
+            # Passed by in a version before 19.4, and lost if it saves
+            # the item again. An item older than its dates has only the
+            # last time it was edited.
+            if self.created:
+                data['created'] = self.created
+            data['modified'] = self.modified or self.created
         stretch = self.stretch
         if stretch != (1, 1):
             # Only written when the item has been stretched, so files
@@ -484,6 +531,15 @@ class BeeItemMixin(SelectableMixin):
     def update_from_data(self, **kwargs):
         self.save_id = kwargs.get('save_id', self.save_id)
         self.name = kwargs.get('data', {}).get('name', self.name)
+        if self.KEEPS_DATES:
+            # Read from a file: the dates it gives, or none at all --
+            # not the moment it happened to be read
+            data = kwargs.get('data', {})
+            created = data.get('created')
+            modified = data.get('modified')
+            self.created = created if isinstance(created, str) else None
+            self.modified = (modified if isinstance(modified, str)
+                             else self.created)
         self.setPos(kwargs.get('x', self.pos().x()),
                     kwargs.get('y', self.pos().y()))
         self.setZValue(kwargs.get('z', self.zValue()))
@@ -555,6 +611,7 @@ class BeeDrawItem(BeeItemMixin, QtWidgets.QGraphicsItem):
         self.kind = kind if kind in self.KINDS else self.SKETCH
         self.color = QtGui.QColor(*(color or self.DEFAULT_COLOR))
         self.line_width = width or self.DEFAULT_WIDTH
+        self.init_dates()
         # Ends fastened to other items; see attach_end
         self.ends = {}
         self.pending_ends = ends or {}
@@ -994,6 +1051,7 @@ class BeeDrawItem(BeeItemMixin, QtWidgets.QGraphicsItem):
             kind=self.kind,
             color=self.color.getRgb(),
             width=self.line_width)
+        item.copy_dates(self)
         item.setPos(self.pos())
         item.setZValue(self.zValue())
         item.setScale(self.scale())
@@ -1471,33 +1529,19 @@ class BeeGroupItem(TitleBandMixin, BandTextMixin, BeeItemMixin,
         self.locked = locked
         self._drop_target = False
         # Groups loaded from a file keep their dates; new ones start now
-        now = datetime.datetime.now().isoformat(timespec='seconds')
+        now = date_now()
         self.created = created or now
         self.modified = modified or self.created
         logger.trace(f'Initialized {self}')
 
+    # Its dates are kept with the rest of what it is, from before the
+    # other items kept any; see get_extra_save_data
+    KEEPS_DATES = False
+
     def touch(self):
         """Record that the group has just been changed."""
 
-        self.modified = datetime.datetime.now().isoformat(timespec='seconds')
-
-    @staticmethod
-    def format_date(value):
-        """A stored date as something readable, for the layers panel."""
-
-        if not value:
-            return 'unknown'
-        try:
-            return datetime.datetime.fromisoformat(value).strftime(
-                '%d %b %Y, %H:%M')
-        except ValueError:
-            return value
-
-    def get_details(self):
-        """The group's dates, shown in the layers panel."""
-
-        return (f'Created: {self.format_date(self.created)}\n'
-                f'Last edited: {self.format_date(self.modified)}')
+        self.modified = date_now()
 
     @property
     def drop_target(self):
@@ -2469,6 +2513,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         # here instead, and opened as far as it is seen; see imagecache.
         super().__init__()
         self.save_id = None
+        self.init_dates()
         self.filename = filename
         self.image_key = imagecache.new_key()
         # Compressed, as a file keeps it, with what it is stored as
@@ -3641,6 +3686,7 @@ class BeePixmapItem(PinnableMixin, BandTextMixin, BeeItemMixin,
         """
 
         item = BeePixmapItem(QtGui.QImage(), self.filename)
+        item.copy_dates(self)
         # The same picture, compressed or open, rather than a second one
         item.share_picture(self)
         item.setPos(self.pos())
@@ -4643,6 +4689,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
                  tasks_numbered=None, lines_spaced=None, pin=None, **kwargs):
         super().__init__(text or "Text")
         self.save_id = None
+        self.init_dates()
         # What the note's lines hold, counted once for each change of
         # them; see census
         self._census = None
@@ -6139,6 +6186,7 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
                            title_size=self._title_size,
                            header_color=(self.header_color.getRgb()
                                          if self.header_color else None))
+        item.copy_dates(self)
         item.setPos(self.pos())
         if self.pin is None:
             item.setZValue(self.zValue())
@@ -8654,6 +8702,7 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
             self.text = ''
         self.symbol = stamp_symbol(self.kind, self.text)
         self.marks = stamp_marks(self.kind)
+        self.init_dates()
         logger.trace(f'Initialized {self}')
 
     def __str__(self):
@@ -8676,6 +8725,7 @@ class BeeStampItem(BeeItemMixin, QtWidgets.QGraphicsItem):
 
     def create_copy(self):
         item = BeeStampItem(self.stored_kind, self.text)
+        item.copy_dates(self)
         item.setPos(self.pos())
         item.setZValue(self.zValue())
         item.setScale(self.scale())

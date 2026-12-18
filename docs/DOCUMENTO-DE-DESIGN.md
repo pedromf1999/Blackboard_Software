@@ -991,6 +991,28 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   novo no mesmo zoom e no mesmo sítio, sem ajustar à janela. Nunca recarrega
   sozinho: é quem trabalha que escolhe quando o quadro muda.
 - Exportar: imagem do quadro (PNG, etc.) e SVG.
+- **Datas de cada elemento** (19.4): notas, imagens, stamps e desenhos
+  guardam quando foram criados e quando o que dizem mudou pela última
+  vez, como os grupos já faziam. Servem a timeline que o Claude lê pelo
+  MCP do quadro, e aparecem no painel de camadas, ao passar o rato.
+  - **Editar é mudar palavras:** o texto de uma nota, o seu formato
+    (incluindo marcar uma tarefa), o título, a legenda de uma imagem. Mudar
+    só a cor de uma legenda, mover ou redimensionar não conta. Sair de
+    uma nota sem lhe mexer também não. O Ctrl+Z devolve a data que havia,
+    porque uma edição desfeita não é edição; refeita, fica com a hora em
+    que foi feita (`commands.EditDates`).
+  - **Os elementos antigos não têm data:** abrir um quadro não lhes
+    inventa a hora a que foi aberto (aparece "unknown"). Os grupos
+    continuam como eram: um grupo antigo fica com a data em que foi
+    aberto pela primeira vez. Uma nota antiga editada passa a ter a data
+    da edição. No BVR001, em 18/12/2026: 143 notas, 634 imagens, 13
+    stamps e 7 desenhos sem data; os 110 grupos com data, desde 17/08.
+  - Uma cópia tem as datas do original: as palavras foram escritas
+    quando ele foi.
+  - **No ficheiro:** `created` e `modified` no JSON de cada elemento, ao
+    lado do resto. **Compatibilidade:** uma versão até à 19.3 abre o
+    quadro como sempre, mas um elemento que ela grave perde as datas
+    (escreve só o que conhece). Os grupos não perdem as suas.
 
 ## 10. Desempenho (porque é que o quadro é rápido)
 - **Cada nota conta as suas linhas uma vez por alteração** (tarefas, maior

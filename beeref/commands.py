@@ -15,6 +15,34 @@
 
 from PyQt6 import QtCore, QtGui
 
+from beeref.utils import date_now
+
+
+class EditDates:
+    """The last-edited dates of items whose words a command changes.
+
+    Marked with the moment of the change when it is made, and given back
+    what they were when it is undone -- an undone edit is not an edit.
+    Redone, the change is dated when it was first made. Items that keep
+    no dates of their own way (groups) are left out.
+    """
+
+    def __init__(self, items):
+        self.items = [item for item in items
+                      if getattr(item, 'KEEPS_DATES', False)]
+        self.before = [item.modified for item in self.items]
+        self.when = None
+
+    def redo(self):
+        if self.when is None:
+            self.when = date_now()
+        for item in self.items:
+            item.modified = self.when
+
+    def undo(self):
+        for item, before in zip(self.items, self.before):
+            item.modified = before
+
 
 class InsertItems(QtGui.QUndoCommand):
 
@@ -822,12 +850,17 @@ class ChangeText(QtGui.QUndoCommand):
         self.item = item
         self.new_text = new_text
         self.old_text = old_text
+        # Leaving a note without changing it is not an edit
+        self.dates = EditDates(
+            [item] if new_text != old_text else [])
 
     def redo(self):
         self.item.setHtml(self.new_text)
+        self.dates.redo()
 
     def undo(self):
         self.item.setHtml(self.old_text)
+        self.dates.undo()
 
 
 class ChangeTextFormat(QtGui.QUndoCommand):
@@ -849,6 +882,10 @@ class ChangeTextFormat(QtGui.QUndoCommand):
         self.selections = [(item.textCursor().anchor(),
                             item.textCursor().position())
                            for item in self.items]
+        self.dates = EditDates(
+            [item for item, new, old in zip(self.items, new_htmls,
+                                            old_htmls)
+             if new != old])
 
     def apply(self, htmls):
         for item, html, selection in zip(self.items, htmls, self.selections):
@@ -862,9 +899,11 @@ class ChangeTextFormat(QtGui.QUndoCommand):
 
     def redo(self):
         self.apply(self.new_htmls)
+        self.dates.redo()
 
     def undo(self):
         self.apply(self.old_htmls)
+        self.dates.undo()
 
 
 class ChangeTaskNumbers(QtGui.QUndoCommand):
@@ -1047,16 +1086,21 @@ class ChangeCaption(QtGui.QUndoCommand):
         self.color = color
         self.old = [(item.caption, item.caption_color)
                     for item in self.items]
+        # Its words, not only their colour
+        self.dates = EditDates(
+            [item for item in self.items if item.caption != caption])
 
     def redo(self):
         for item in self.items:
             item.caption_color = self.color
             item.caption = self.caption
+        self.dates.redo()
 
     def undo(self):
         for item, (caption, color) in zip(self.items, self.old):
             item.caption_color = color
             item.caption = caption
+        self.dates.undo()
 
 
 class ShowLinkAsCard(QtGui.QUndoCommand):
@@ -1118,10 +1162,14 @@ class ChangeTitle(QtGui.QUndoCommand):
         self.size = size
         self.old = [(item.title, item.header_color, item.title_align,
                      item.stored_title_size()) for item in self.items]
+        # Notes; groups are touched, as they always were
+        self.dates = EditDates(
+            [item for item in self.items if item.title != title])
 
     @staticmethod
     def touch(item):
-        # Only groups keep a record of when they were last changed
+        # Groups keep a record of when they were last changed their own
+        # way; see EditDates
         if hasattr(item, 'touch'):
             item.touch()
 
@@ -1135,6 +1183,7 @@ class ChangeTitle(QtGui.QUndoCommand):
             # Last, because setting it re-measures the item
             item.title = self.title
             self.touch(item)
+        self.dates.redo()
 
     def undo(self):
         for item, (title, color, align, size) in zip(self.items, self.old):
@@ -1144,6 +1193,7 @@ class ChangeTitle(QtGui.QUndoCommand):
                 item.set_title_size(size)
             item.title = title
             self.touch(item)
+        self.dates.undo()
 
 
 class ChangeBandTextScale(QtGui.QUndoCommand):
