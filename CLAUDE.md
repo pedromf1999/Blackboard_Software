@@ -69,8 +69,13 @@ path changes with every release and would go stale immediately.
 **Always show the build before publishing.** Once a change is committed, start
 the application so the owner can look at it:
 
-    .venv\Scripts\python.exe -m beeref
+    .venv\Scripts\python.exe -m beeref --settings-dir <scratchpad folder>
 
+with a copy of the owner's `%APPDATA%\Blackboard\*.ini` in
+`<folder>\Blackboard`. Started from inside the Claude app, a Blackboard
+that saves its settings leaves a private copy of them which every
+program the app starts then reads instead of the real ones -- and
+Claude's MCP (`board_mcp.py`) stops finding the owner's recent boards.
 Running from source is instant and needs no build, so use it for this. Say which
 version is running and what to look at, then wait. Publish only once the owner
 has said so -- a published release is what the other computer installs, and
@@ -199,7 +204,7 @@ Scope both commands explicitly. `setup.cfg` excludes only `squashfs-root`,
 `build` and `dist`, so a bare `flake8 .` lints everything inside `.venv` and
 buries real errors under thousands from third-party source.
 
-Current baseline: **3602 passing, 0 failing**. Nine tests inherited from
+Current baseline: **3634 passing, 0 failing**. Nine tests inherited from
 upstream used to fail on Windows. Each assumed something only a Linux test run
 gives — a read-only folder refusing new files, the window sitting in the top
 left corner of the screen, `/` in paths, patches on `QWidget` being seen from

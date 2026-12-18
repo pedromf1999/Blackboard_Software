@@ -233,6 +233,7 @@ menu_structure = [
         'menu': '&Help',
         'items': [
             'help',
+            'connect_claude',
             'about',
             'debuglog',
         ],

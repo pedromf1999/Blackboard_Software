@@ -3723,6 +3723,42 @@ class BeeGraphicsView(MainControlsMixin,
              f'<p><a href="{constants.WEBSITE}">'
              f'Visit the {constants.UPSTREAM_NAME} website</a></p>'))
 
+    def on_action_connect_claude(self):
+        """Let Claude read the boards opened here: tell the Claude app
+        and Claude Code how to start Blackboard to ask it, as
+        board_mcp.py explains. Their settings are not this program's,
+        so it asks first."""
+
+        from beeref import board_mcp
+        title = 'Connect to Claude'
+        asked = QtWidgets.QMessageBox.question(
+            self, title,
+            'Let Claude read the boards opened in Blackboard on this '
+            'computer: their notes, titles, captions, stamps and dates, '
+            'to answer questions about them -- such as why something was '
+            'done. It only reads them, and never changes a board.\n\n'
+            'This adds Blackboard to the settings of the Claude app and '
+            'of Claude Code. Do it once on each computer.',
+            QtWidgets.QMessageBox.StandardButton.Ok
+            | QtWidgets.QMessageBox.StandardButton.Cancel)
+        if asked != QtWidgets.QMessageBox.StandardButton.Ok:
+            return
+        QtWidgets.QApplication.setOverrideCursor(
+            QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            text, ok = board_mcp.connect_claude()
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        if ok:
+            QtWidgets.QMessageBox.information(
+                self, title,
+                'Done. Once the Claude app has been reopened, ask Claude '
+                'about your boards -- for instance, why something was '
+                'done.\n\n' + text)
+        else:
+            QtWidgets.QMessageBox.warning(
+                self, title, 'Not everything could be done:\n\n' + text)
+
     def on_action_debuglog(self):
         widgets.DebugLogDialog(self)
 

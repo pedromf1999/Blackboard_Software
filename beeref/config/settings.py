@@ -64,6 +64,12 @@ parser.add_argument(
     '--debug-raise-error',
     default='',
     help='immediately exit with given error message')
+parser.add_argument(
+    '--mcp',
+    default=False,
+    action='store_true',
+    help=('open no window, but answer Claude about the boards over MCP, '
+          'on stdin and stdout; see board_mcp.py'))
 
 
 class CommandlineArgs:

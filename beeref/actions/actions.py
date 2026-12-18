@@ -707,6 +707,11 @@ actions = ActionList([
         callback='on_action_help',
     ),
     Action(
+        id='connect_claude',
+        text='Connect to &Claude...',
+        callback='on_action_connect_claude',
+    ),
+    Action(
         id='about',
         text='&About',
         callback='on_action_about',

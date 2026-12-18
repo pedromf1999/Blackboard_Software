@@ -903,6 +903,57 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   palavras de um stamp de texto contam como palavras do elemento onde
   está, com ou sem filtro (`text_search_stamp`, `carries_stamp`, `says`).
 
+### 7.1 Perguntar ao Claude (19.4)
+- O Claude (o chat da app Claude e o Claude Code) lê os quadros e responde
+  a perguntas sobre eles -- "porque virei a bateria ao contrário?" --
+  citando o que está escrito, onde (página e grupo) e quando. **Só lê**:
+  abre o ficheiro só para leitura e nunca muda um quadro; o Blackboard nem
+  precisa de estar aberto.
+- **Como funciona:** o Claude arranca `Blackboard.exe --mcp`, que não abre
+  janela e fala com ele pelo protocolo MCP (mensagens JSON, uma por linha,
+  pela entrada e saída do programa). Escrito à mão em `board_mcp.py`, sem o
+  pacote MCP para Python: quatro ferramentas não justificam um servidor web
+  e uma dúzia de bibliotecas dentro da aplicação.
+- **As quatro ferramentas:**
+  - `list_boards` -- os quadros abertos neste computador (a lista de
+    recentes do Blackboard), o último primeiro.
+  - `read_board` -- tudo o que está escrito num quadro, por página e
+    grupo, pela ordem de leitura (de cima para baixo, depois da esquerda
+    para a direita): notas, títulos, descrições das imagens, stamps, e
+    as datas de cada um. As tarefas aparecem como `[x]` feita e `[ ]` por
+    fazer, as tabelas com `|` entre células. O BVR001 inteiro são ~47 000
+    caracteres (~12 000 tokens), lidos em 30 a 50 ms: cabe numa pergunta,
+    e é o melhor para "porquê", em que a resposta pode não usar as
+    palavras da pergunta.
+  - `search_board` -- procura palavras, sem ligar a maiúsculas nem a
+    acentos e em qualquer parte da palavra ("bater" encontra "baterias",
+    "furacao" encontra "Furação"). Primeiro o que tem todas as palavras;
+    se nada tiver, o que tiver algumas, e diz isso. As palavras dos grupos
+    à volta contam.
+  - `board_timeline` -- o que foi feito e editado, o mais recente
+    primeiro, entre duas datas se dadas. Diz quantos elementos ficaram de
+    fora por não terem datas.
+- **Sem dizer qual quadro**, é o último aberto; pode-se dizer o nome
+  ("BVR001") ou o caminho de um `.blk`.
+- **Ligar o Claude:** Help → **Connect to Claude...**, uma vez em cada
+  computador. Pergunta antes, e depois diz o que fez:
+  - na app Claude, junta o Blackboard às definições dela
+    (`claude_desktop_config.json`, que a app da Microsoft Store guarda em
+    `%LOCALAPPDATA%\Claude-Data\claude_*`), mantendo tudo o resto; é
+    preciso fechar e voltar a abrir a app;
+  - no Claude Code, pelo próprio programa dele (`claude mcp add --scope
+    user`), para todas as pastas; as sessões novas já o têm. O ficheiro de
+    definições do Claude Code é reescrito por cada Claude Code aberto, e
+    uma mudança feita ao lado podia perder-se.
+  - Diz ao Claude para arrancar a cópia **instalada**
+    (`%LOCALAPPDATA%\Programs\Blackboard\Blackboard.exe`), não a que
+    está a correr, que pode ser um zip aberto nas Transferências. Corrido
+    do código, aponta para o código (pelo `pythonw`, que não abre janela
+    de consola).
+- **Datas:** só o que foi feito ou editado a partir da 19.4 tem datas (ver
+  Ficheiros); os grupos têm-nas há mais tempo. As respostas dizem quando
+  um elemento não tem data.
+
 ## 8. Copiar e colar
 - Copiar texto para outros programas leva o título e as listas com as caixas
   (`[ ]`, `[x]`) e os números, como aparecem no quadro.
@@ -1127,6 +1178,7 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
 | `beeref/spelling.py` e `beeref/assets/spelling/` | Ortografia: dicionários, sugestões, erros comuns |
 | `beeref/reading.py` e `tools/make_reading_font.py` | Fast Reading: a letra que põe o início das palavras a negrito, e quando as notas são desenhadas nela |
 | `beeref/nowplaying.py` e `beeref/widgets/spotify_player.py` | Leitor do Spotify: o que toca no computador e os botões; a janela dele |
+| `beeref/board_mcp.py` | O Claude a ler os quadros (MCP), e o Connect to Claude |
 | `beeref/commands.py` | Os passos de desfazer/refazer |
 | `beeref/actions/` | Menus, atalhos e o que cada um chama |
 | `beeref/fileio/` | Ler e gravar `.blk`, exportar |
@@ -1182,6 +1234,19 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **Um Blackboard arrancado de dentro da app Claude grava as definições
+  numa cópia privada** (19.4). A app Claude da Microsoft Store corre os
+  programas que arranca num espaço seu: o que eles escrevem de novo em
+  `%APPDATA%` vai para
+  `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`, e
+  daí em diante é essa cópia que eles leem, não a verdadeira. O Qt grava
+  as definições escrevendo um ficheiro novo e trocando-o pelo antigo, por
+  isso basta uma gravação. O MCP, que o Claude arranca, deixava de ver os
+  quadros recentes do dono ("No board has been opened"). O MCP nunca grava
+  definições; um Blackboard aberto a partir do Claude Code para mostrar
+  uma mudança tem de ter uma pasta de definições sua (`--settings-dir`,
+  com uma cópia das verdadeiras). A cópia privada antiga ficou de lado
+  como `Blackboard.ini.set-aside`.
 - **O que sai do quadro tem de sair do ecrã, por mais longe que o quadro
   vá** (19.1). Um stamp desfeito ficava desenhado até outra coisa ser
   desenhada por cima ("demora a desaparecer"). Tirar um elemento pede ao

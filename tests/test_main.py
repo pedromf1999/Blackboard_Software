@@ -38,6 +38,7 @@ def test_main(startup_mock, args_mock, app_mock, qapp):
     args_mock.return_value.filename = None
     args_mock.return_value.loglevel = 'WARN'
     args_mock.return_value.debug_raise_error = ''
+    args_mock.return_value.mcp = False
 
     with patch.object(qapp, 'exec') as exec_mock:
         main()
@@ -45,3 +46,16 @@ def test_main(startup_mock, args_mock, app_mock, qapp):
 
     args_mock.assert_called_once_with(with_check=True)
     startup_mock.assert_called()
+
+
+@patch('beeref.board_mcp.serve')
+@patch('beeref.__main__.BeeRefApplication')
+@patch('beeref.__main__.CommandlineArgs')
+@patch('beeref.config.BeeSettings.on_startup')
+def test_main_with_mcp_answers_claude_and_opens_no_window(
+        startup_mock, args_mock, app_mock, serve_mock, qapp):
+    args_mock.return_value.debug_raise_error = ''
+    args_mock.return_value.mcp = True
+    main()
+    serve_mock.assert_called_once_with()
+    app_mock.assert_not_called()

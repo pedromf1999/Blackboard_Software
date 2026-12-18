@@ -207,6 +207,12 @@ def main():
     settings.on_startup()
     args = CommandlineArgs(with_check=True)  # Force checking
     assert not args.debug_raise_error, args.debug_raise_error
+    if args.mcp:
+        # Claude asking about boards: no window, and nothing written to
+        # stdout but the replies -- the log goes to stderr and its file
+        from beeref import board_mcp
+        board_mcp.serve()
+        return
 
     os.environ["QT_DEBUG_PLUGINS"] = "1"
     measure_text_as_windows_does()
