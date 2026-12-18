@@ -1234,6 +1234,19 @@ Os atalhos podem ser mudados em Settings → Keyboard & Mouse.
 não executar nenhum — está por resolver.
 
 ## 14. Armadilhas já conhecidas
+- **Uma imagem RGB32 tem de ter o byte da transparência a 255 em todos
+  os píxeis** (19.4). O formato promete-o, e o Qt conta com isso: ao pôr
+  a cinzento uma imagem que não o cumpre, com cores que não são
+  cinzentas, lê para lá do fim de uma tabela. Rebenta quando essa leitura
+  cai fora da memória do programa, o que depende de onde a tabela ficou:
+  em 8 de cada 30 arranques. Os testes faziam a imagem de exemplo com
+  `QImage(10, 10, Format_RGB32)`, que deixa os píxeis com o que estava na
+  memória, e rebentavam de vez em quando em `in_grey` (4 de 30 corridas
+  desse teste; 0 de 40 depois de a preencher). As imagens a sério
+  cumprem a promessa: as 635 do BVR001, abertas como o Blackboard as
+  abre, e as de 32 bits que o Windows põe na área de transferência, a que
+  o Qt põe o byte a 255 ao abrir. Uma imagem feita no código ou num teste
+  tem de ser preenchida (`fill`) ou pintada toda antes de usada.
 - **Um Blackboard arrancado de dentro da app Claude grava as definições
   numa cópia privada** (19.4). A app Claude da Microsoft Store corre os
   programas que arranca num espaço seu: o que eles escrevem de novo em

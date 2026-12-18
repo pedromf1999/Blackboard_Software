@@ -118,8 +118,15 @@ def tmpfile(tmpdir):
 
 @pytest.fixture
 def item():
+    """A picture, filled: QImage(w, h, format) leaves its pixels as
+    whatever was in memory. RGB32 promises Qt that every alpha byte is
+    255, and Qt relies on it -- turning such a picture grey read past the
+    end of a table, and crashed the tests one run in seven."""
+
     from beeref.items import BeePixmapItem
-    yield BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))
+    image = QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32)
+    image.fill(QtGui.QColor(90, 120, 60))
+    yield BeePixmapItem(image)
 
 
 @pytest.fixture(scope="session")

@@ -66,6 +66,18 @@ def test_set_grayscale_true(qapp, item):
     assert item.thumbnail_pixmap(True).toImage().allGray() is True
 
 
+def test_the_picture_tests_turn_grey_keeps_rgb32s_promise(qapp, item):
+    """Every alpha byte 255, as RGB32 promises Qt: a picture whose pixels
+    were left as whatever was in memory crashed the tests now and then,
+    where it was turned grey. Pictures opened from files and pasted ones
+    always keep the promise; this is about the tests' own."""
+
+    image = item.full_image()
+    assert image.format() == QtGui.QImage.Format.Format_RGB32
+    data = bytes(image.constBits().asarray(image.sizeInBytes()))
+    assert set(data[3::4]) == {255}
+
+
 def test_set_grayscale_false(qapp, item):
     item.grayscale = True
     item.grayscale = False
