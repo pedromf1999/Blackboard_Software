@@ -249,8 +249,11 @@ groups, layers -- are all done; new requests come from the owner, numbered.
   anything up, and again after.
 - The owner works in Blackboard while it is being developed. Never close or
   touch their running copy. Before restarting the previewer, check whether
-  it is still open and its window title ends in `*` (unsaved changes); if
-  so, leave it and say so. Never force it shut blindly.
+  it is still open and has unsaved changes: a `*` anywhere in its title,
+  which comes right after the file name (`BVR001.blk* - Blackboard 19.4`),
+  not at the end. If so, leave it and say so. Never force it shut
+  blindly. Checking for a `*` at the end of the title once closed a
+  previewer holding the real BVR001 with changes; it saved over the file.
 - Probe scripts point Qt's settings at a folder of their own with
   `QSettings.setPath(IniFormat, UserScope, <folder>)` before the application
   is imported -- the APPDATA variable does not redirect them -- so the
