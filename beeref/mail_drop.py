@@ -50,11 +50,6 @@ logger = logging.getLogger(__name__)
 OUTLOOK_FORMAT = ('application/x-qt-windows-mime;'
                   'value="Chromium Web Custom MIME Data Format"')
 
-# The kinds of drag the new Outlook makes of emails: rows of the list
-# of emails, or of conversations
-OUTLOOK_MAIL_KINDS = ('multimaillistconversationrows', 'maillistrows',
-                      'multimaillistrows', 'maillistconversationrows')
-
 # The address Microsoft gives an email by its id (the webLink of the
 # Graph API); the other forms of address opened the inbox instead
 OUTLOOK_LINK = ('https://outlook.office365.com/owa/?ItemID={id}'
@@ -114,15 +109,24 @@ def outlook_mails(mimedata):
         return []
     entries = chromium_entries(bytes(mimedata.data(OUTLOOK_FORMAT)))
     mails = []
-    for kind in OUTLOOK_MAIL_KINDS:
-        if kind not in entries:
-            continue
+    # Whatever the drag is called: the list of conversations makes
+    # "multimaillistconversationrows", the list of single emails
+    # "maillistrow", and there may be others. What matters is that it
+    # holds subjects and the ids of the emails.
+    for kind, text in entries.items():
         try:
-            rows = json.loads(entries[kind])
+            rows = json.loads(text)
         except ValueError:
             continue
+        if not isinstance(rows, dict):
+            continue
         subjects = rows.get('subjects') or []
-        ids = rows.get('latestItemIds') or []
+        # The email itself where the drag says which; a conversation
+        # gives its latest email
+        ids = rows.get('itemIds') or rows.get('latestItemIds') or []
+        if not (isinstance(subjects, list) and isinstance(ids, list)):
+            continue
+        logger.debug(f'Emails dragged from Outlook as {kind}')
         for subject, item_id in zip(subjects, ids):
             if item_id:
                 mails.append((subject or '(no subject)',

@@ -979,7 +979,13 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
     arrastar um email só entrega o assunto e o código do email (formato
     "Chromium Web Custom MIME Data Format", JSON
     `multimaillistconversationrows` com `subjects` e `latestItemIds`) --
-    nem quem enviou, nem o texto, nem o ficheiro. A nota fica com o
+    nem quem enviou, nem o texto, nem o ficheiro. O nome muda com a vista:
+    da lista de conversas vem `multimaillistconversationrows` (com
+    `latestItemIds`, o último email da conversa), da lista de emails
+    soltos vem `maillistrow` (com `itemIds`, o próprio email). Aceita-se
+    qualquer entrada com `subjects` e uma das duas listas -- só a
+    primeira forma era conhecida, e arrastar da outra vista não fazia
+    nada. A nota fica com o
     assunto e "Email in Outlook", e o envelope abre
     `https://outlook.office365.com/owa/?ItemID=<código>&exvsurl=1&viewmodel=ReadMessageItem`,
     que é o endereço que a própria Microsoft dá a esse código. Os endereços

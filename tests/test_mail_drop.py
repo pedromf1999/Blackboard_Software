@@ -248,3 +248,25 @@ def test_clicking_elsewhere_on_an_email_note_opens_nothing(open_mock, view):
     with patch('PyQt6.QtWidgets.QGraphicsTextItem.mousePressEvent'):
         note.mousePressEvent(event)
     open_mock.assert_not_called()
+
+
+def test_outlook_mails_from_the_list_of_single_emails():
+    """Dragged from the list of emails rather than of conversations,
+    the new Outlook names the drag otherwise, and says which email."""
+
+    rows = {'itemType': 'maillistrow', 'subjects': ['Springs'],
+            'latestItemIds': ['LATEST'], 'itemIds': ['THIS'],
+            'tableListViewType': 1}
+    mimedata = QtCore.QMimeData()
+    mimedata.setData(mail_drop.OUTLOOK_FORMAT, chromium_pickle(
+        {'maillistrow': json.dumps(rows)}))
+    [(subject, link)] = mail_drop.outlook_mails(mimedata)
+    assert subject == 'Springs'
+    assert 'ItemID=THIS&' in link
+
+
+def test_outlook_mails_ignores_entries_that_are_not_emails():
+    mimedata = QtCore.QMimeData()
+    mimedata.setData(mail_drop.OUTLOOK_FORMAT, chromium_pickle(
+        {'a': 'not json', 'b': '[1, 2]', 'c': '{"subjects": "x"}'}))
+    assert mail_drop.outlook_mails(mimedata) == []
