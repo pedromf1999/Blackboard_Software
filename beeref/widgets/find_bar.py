@@ -46,9 +46,11 @@ class FindBar(QtWidgets.QWidget):
         ('Not pinned', 'board'),
     )
 
-    # Which stamp what is found has to carry, as the view names it
+    # Which stamp what is found has to carry, as the view names it --
+    # or that it has to be an email put on the board
     STAMPS = (
-        ('No stamp filter', None),
+        ('No filter', None),
+        ('Emails', 'mail'),
         ('Any stamp', 'any'),
         ('Question', BeeStampItem.QUESTION),
         ('Eye', BeeStampItem.EYE),
@@ -103,8 +105,8 @@ class FindBar(QtWidgets.QWidget):
             else:
                 self.stamp.addItem(text, kind)
         self.stamp.setToolTip(
-            'Find only what carries this stamp -- with no text typed, '
-            'every one of them')
+            'Find only emails, or what carries this stamp -- with no '
+            'text typed, every one of them')
         self.stamp.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.stamp.currentIndexChanged.connect(self.on_stamp_changed)
 

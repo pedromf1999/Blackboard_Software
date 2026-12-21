@@ -902,6 +902,10 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   e o zoom mostra cada um inteiro, com os stamps (`zoom_to_stamped`). As
   palavras de um stamp de texto contam como palavras do elemento onde
   está, com ou sem filtro (`text_search_stamp`, `carries_stamp`, `says`).
+- **Emails** (19.5): o mesmo menu tem **Emails** logo a seguir a **No
+  filter** (antes "No stamp filter"). Só encontra as notas feitas de
+  emails arrastados (`mail` nos dados); sem nada escrito, percorre-as
+  todas (`passes_filter`).
 
 ### 7.1 Perguntar ao Claude (19.4)
 - O Claude (o chat da app Claude e o Claude Code) lê os quadros e responde

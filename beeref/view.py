@@ -2212,6 +2212,14 @@ class BeeGraphicsView(MainControlsMixin,
         if not self.find_bar.isHidden() and self.find_bar.can_search():
             self.find_from_bar(self.find_bar.input.text())
 
+    def passes_filter(self, item, kind):
+        """Whether an item is what the find bar's filter asks for: an
+        email put on the board for 'mail', otherwise a stamp."""
+
+        if kind == 'mail':
+            return bool(getattr(item, 'mail', None))
+        return self.carries_stamp(item, kind)
+
     def carries_stamp(self, item, kind):
         """Whether an item has a stamp of this kind on it, or any
         stamp for 'any'."""
@@ -2240,6 +2248,8 @@ class BeeGraphicsView(MainControlsMixin,
         kind = self.text_search_stamp
         if kind is None:
             return words
+        if kind == 'mail':
+            return f'{words} in emails' if words else 'in emails'
         stamp = ('any stamp' if kind == 'any' else
                  f'the {BeeStampItem.NAMES[kind].lower()} stamp')
         return f'{words} with {stamp}' if words else f'with {stamp}'
@@ -2321,7 +2331,7 @@ class BeeGraphicsView(MainControlsMixin,
         matches = [item for item in self.scene.items()
                    if hasattr(item, 'save_id') and not is_stamp(item)
                    and self.in_text_search_scope(item)
-                   and (kind is None or self.carries_stamp(item, kind))
+                   and (kind is None or self.passes_filter(item, kind))
                    and (not query or self.says(item, query))]
         return sorted(
             matches,

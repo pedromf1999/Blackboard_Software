@@ -250,6 +250,30 @@ def test_clicking_elsewhere_on_an_email_note_opens_nothing(open_mock, view):
     open_mock.assert_not_called()
 
 
+def test_find_bar_offers_emails_as_a_filter(view):
+    menu = view.find_bar.stamp
+    assert 'mail' in [menu.itemData(i) for i in range(menu.count())]
+
+
+def test_emails_filter_finds_only_emails(view):
+    mail = BeeTextItem('springs', title='A', mail={'link': 'https://a.b'})
+    plain = BeeTextItem('springs too')
+    view.scene.addItem(mail)
+    view.scene.addItem(plain)
+    view.set_text_search_stamp('mail')
+    # With nothing typed, every email
+    view.text_search_query = ''
+    assert view.get_text_search_matches() == [mail]
+    view.text_search_query = 'springs'
+    assert view.get_text_search_matches() == [mail]
+    view.text_search_query = 'nothing'
+    assert view.get_text_search_matches() == []
+    assert view.text_search_description() == '"nothing" in emails'
+    view.set_text_search_stamp(None)
+    view.text_search_query = 'springs'
+    assert len(view.get_text_search_matches()) == 2
+
+
 def test_outlook_mails_from_the_list_of_single_emails():
     """Dragged from the list of emails rather than of conversations,
     the new Outlook names the drag otherwise, and says which email."""
