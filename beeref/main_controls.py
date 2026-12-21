@@ -21,6 +21,7 @@ from PyQt6.QtCore import Qt
 from beeref import widgets
 from beeref.items import BeePixmapItem, without_pointless_alpha
 from beeref import fileio
+from beeref import mail_drop
 
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,9 @@ class MainControlsMixin:
     def dragEnterEvent(self, event):
         mimedata = event.mimeData()
         logger.debug(f'Drag enter event: {mimedata.formats()}')
-        if mimedata.hasUrls():
+        if mimedata.hasFormat(mail_drop.OUTLOOK_FORMAT):
+            event.acceptProposedAction()
+        elif mimedata.hasUrls():
             event.acceptProposedAction()
         elif mimedata.hasImage():
             event.acceptProposedAction()
@@ -92,9 +95,25 @@ class MainControlsMixin:
         logger.debug(f'Handling file drop: {mimedata.formats()}')
         pos = QtCore.QPoint(round(event.position().x()),
                             round(event.position().y()))
+        # Checked before anything else: the new Outlook also offers an
+        # empty list of files
+        mails = mail_drop.outlook_mails(mimedata)
+        if mails:
+            self.drop_mails(
+                [{'title': subject, 'text': 'Email in Outlook',
+                  'mail': {'link': link}} for subject, link in mails],
+                pos)
+            return
         if mimedata.hasUrls():
             urls = mimedata.urls()
             logger.debug(f'Found dropped urls: {urls}')
+            files = [url for url in urls if url.isLocalFile()
+                     and mail_drop.is_mail_file(url.toLocalFile())]
+            if files:
+                self.drop_mail_files(files, pos)
+                urls = [url for url in urls if url not in files]
+                if not urls:
+                    return
             if (not self.control_target.scene.items()
                     and len(self.control_target.sheets) == 1):
                 # Check if we have a bee file we can open directly
@@ -116,6 +135,53 @@ class MainControlsMixin:
             self.drop_picture(mimedata, pos)
         else:
             logger.info('Drop not an image')
+
+    def drop_mail_files(self, urls, pos):
+        """Put emails saved as files on the board, each as a note."""
+
+        notes = []
+        for url in urls:
+            path = url.toLocalFile()
+            try:
+                data, mail = mail_drop.mail_from_file(path)
+                read = mail_drop.read_mail(data)
+            except Exception as e:
+                logger.warning(f'Could not read email {path}: {e}')
+                widgets.BeeNotification(
+                    self.control_target,
+                    f'Could not read the email {url.fileName()}')
+                continue
+            notes.append({'title': read['subject'],
+                          'text': mail_drop.note_text(read),
+                          'mail': mail})
+        if notes:
+            self.drop_mails(notes, pos)
+
+    # How wide a note made of an email is, in pixels on the screen
+    MAIL_NOTE_WIDTH = 380
+
+    def drop_mails(self, notes, pos):
+        """Put a note for each email where they were dropped.
+
+        Stacked one under the other, a little apart, as the emails
+        stood in their list.
+        """
+
+        from beeref.items import BeeTextItem
+
+        view = self.control_target
+        scale = 1 / view.get_scale()
+        items = []
+        top = 0
+        for note in notes:
+            item = BeeTextItem(note['text'], title=note['title'],
+                               mail=note['mail'])
+            item.setScale(scale)
+            item.set_wrap_width(self.MAIL_NOTE_WIDTH)
+            item.setPos(0, top)
+            top += item.sceneBoundingRect().height() + 10 * scale
+            items.append(item)
+        view.insert_at(items, view.mapToScene(pos), 'Drop email')
 
     def drop_picture(self, mimedata, pos):
         """Put the picture a drop carries on the board, where it fell."""

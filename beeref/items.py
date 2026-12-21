@@ -1285,6 +1285,14 @@ class TitleBandMixin:
     def title_inset(self):
         return self.title_inset_for(self.title_size())
 
+    def title_room_kept(self):
+        """How much of the right end of the band the words keep off.
+
+        Nothing, unless the item has something of its own to put there.
+        """
+
+        return 0
+
     def header_rect(self):
         """The band itself, in item coordinates. Up to the item."""
 
@@ -1331,7 +1339,7 @@ class TitleBandMixin:
             return
         band = self.header_rect()
         inset = self.title_inset()
-        room = band.adjusted(inset, 0, -inset, 0)
+        room = band.adjusted(inset, 0, -inset - self.title_room_kept(), 0)
         room, size = text_at_screen_size(painter, room, self.title_size())
         if size < UNREADABLE_SIZE:
             # A board this far away shows the band as a line and the
@@ -4686,8 +4694,12 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
     def __init__(self, text=None, html=None, box_color=None,
                  text_width=None, title=None, header_color=None,
                  title_align=None, title_size=None, tasks_collapsed=None,
-                 tasks_numbered=None, lines_spaced=None, pin=None, **kwargs):
+                 tasks_numbered=None, lines_spaced=None, pin=None,
+                 mail=None, **kwargs):
         super().__init__(text or "Text")
+        # The email the note was made of, if it was: how to open it
+        # again; see mail_drop
+        self.mail = mail if isinstance(mail, dict) else None
         self.save_id = None
         self.init_dates()
         # What the note's lines hold, counted once for each change of
@@ -4886,6 +4898,8 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
             # at, so untouched text items save exactly as before
             data['text_width'] = self.textWidth()
         data.update(self.pin_save_data())
+        if self.mail:
+            data['mail'] = self.mail
         return data
 
     def contains(self, point):
@@ -5128,6 +5142,55 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         painter.drawPath(self.title_band_path())
         self.paint_title_text(painter)
         painter.restore()
+        self.paint_mail_button(painter)
+
+    # The envelope that opens a note's email, as a fraction of the
+    # band's height, and the gap kept between it and the band's end
+    MAIL_BUTTON_FRACTION = 0.55
+
+    def mail_button_rect(self):
+        """Where the envelope sits, at the right end of the band."""
+
+        if not (self.mail and self.shows_header()):
+            return None
+        band = self.header_rect()
+        side = band.height() * self.MAIL_BUTTON_FRACTION
+        gap = (band.height() - side) / 2
+        return QtCore.QRectF(band.right() - gap - side * 1.3,
+                             band.top() + gap, side * 1.3, side)
+
+    def title_room_kept(self):
+        rect = self.mail_button_rect()
+        return rect.width() + self.title_inset() if rect else 0
+
+    def paint_mail_button(self, painter):
+        """An envelope, in the colour of the title beside it."""
+
+        rect = self.mail_button_rect()
+        if rect is None:
+            return
+        painter.save()
+        pen = QtGui.QPen(readable_grey(self.visible_header_color()))
+        pen.setWidthF(rect.height() * 0.1)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        envelope = rect.adjusted(pen.widthF(), pen.widthF(),
+                                 -pen.widthF(), -pen.widthF())
+        painter.drawRoundedRect(envelope, pen.widthF(), pen.widthF())
+        painter.drawPolyline(QtGui.QPolygonF([
+            envelope.topLeft(),
+            QtCore.QPointF(envelope.center().x(),
+                           envelope.top() + envelope.height() * 0.55),
+            envelope.topRight()]))
+        painter.restore()
+
+    def open_mail(self):
+        """Open the email the note was made of."""
+
+        from beeref import mail_drop
+        return bool(self.mail) and mail_drop.open_mail(self.mail)
 
     def boundingRect(self):
         """Room for the title band on top of whatever else needs room.
@@ -5440,6 +5503,13 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         if hovered != self.hovered_task:
             self.hovered_task = hovered
             self.update()
+        button = self.mail_button_rect()
+        if button is not None and button.contains(event.pos()):
+            self.set_cursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip('Open the email')
+            return
+        if self.mail:
+            self.setToolTip('')
         if self.task_grip_at(event.pos()) is not None:
             self.set_cursor(Qt.CursorShape.OpenHandCursor)
             return
@@ -5456,6 +5526,14 @@ class BeeTextItem(PinnableMixin, TitleBandMixin, BeeItemMixin,
         # Each press starts afresh: the letting go of one that opened a
         # web address can go to the browser instead
         self.press_answered = False
+        button = self.mail_button_rect()
+        if (button is not None and not self.edit_mode
+                and event.button() == Qt.MouseButton.LeftButton
+                and button.contains(event.pos())):
+            self.open_mail()
+            self.press_answered = True
+            event.accept()
+            return
         if (event.button() == Qt.MouseButton.LeftButton
                 and event.modifiers() == Qt.KeyboardModifier.ControlModifier):
             url = self.get_url_at(event.pos())

@@ -971,6 +971,33 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
   (`application/x-blackboard-note`), com as tarefas como tarefas, que a
   colagem numa nota prefere. Os outros programas recebem o mesmo que
   antes.
+- **Emails arrastados** (19.5). Cada email fica uma nota com o assunto no
+  título e um envelope no lado direito do título; um clique no envelope
+  abre o email. Notas com 380 px de largura no ecrã; vários emails ficam
+  um por baixo do outro, num só passo de desfazer. Ver `beeref/mail_drop.py`.
+  - **Do Outlook novo**: o Outlook novo é uma página web numa janela, e ao
+    arrastar um email só entrega o assunto e o código do email (formato
+    "Chromium Web Custom MIME Data Format", JSON
+    `multimaillistconversationrows` com `subjects` e `latestItemIds`) --
+    nem quem enviou, nem o texto, nem o ficheiro. A nota fica com o
+    assunto e "Email in Outlook", e o envelope abre
+    `https://outlook.office365.com/owa/?ItemID=<código>&exvsurl=1&viewmodel=ReadMessageItem`,
+    que é o endereço que a própria Microsoft dá a esse código. Os endereços
+    `outlook.office.com/mail/deeplink/read/<código>` e `/mail/id/<código>`
+    foram experimentados e abriam só a caixa de entrada. Ler o email
+    inteiro exigiria ligar o Blackboard à conta Microsoft; ficou de fora.
+  - **Ficheiro `.eml`** (Ficheiro → Guardar como, no Outlook): a nota tem
+    "From <quem> · <dia> <hora>", o texto do email sem as respostas
+    citadas por baixo (corta na linha de `____`, "De:"/"From:", "Original
+    Message", "On … wrote:"/"Em … escreveu:"), no máximo 1500 letras, e a
+    lista dos anexos. O ficheiro inteiro fica guardado dentro da nota
+    (`mail.eml`, em base64 nos dados da nota), por isso o envelope abre o
+    original, com anexos, no programa dos `.eml` (o Outlook), a partir de
+    uma cópia na pasta temporária "Blackboard emails". O quadro cresce
+    com o tamanho de cada email guardado. Ficheiros `.msg` (o Outlook
+    clássico) não são lidos: precisavam de uma peça nova.
+  - Ficheiro: a chave `mail` nos dados da nota (`{link}` ou `{eml, name}`);
+    o BeeRef e versões anteriores ignoram-na e mostram a nota normal.
 - Copiar uma imagem leva a descrição; copiar um grupo leva tudo o que tem.
 - Colar põe o que foi copiado onde está o rato.
 - **Imagens copiadas numa pasta** (18.5): Ctrl+C numa pasta do Windows (ou
@@ -1179,6 +1206,7 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
 | `beeref/reading.py` e `tools/make_reading_font.py` | Fast Reading: a letra que põe o início das palavras a negrito, e quando as notas são desenhadas nela |
 | `beeref/nowplaying.py` e `beeref/widgets/spotify_player.py` | Leitor do Spotify: o que toca no computador e os botões; a janela dele |
 | `beeref/board_mcp.py` | O Claude a ler os quadros (MCP), e o Connect to Claude |
+| `beeref/mail_drop.py` | Emails arrastados do Outlook ou em `.eml`, e abri-los |
 | `beeref/commands.py` | Os passos de desfazer/refazer |
 | `beeref/actions/` | Menus, atalhos e o que cada um chama |
 | `beeref/fileio/` | Ler e gravar `.blk`, exportar |
