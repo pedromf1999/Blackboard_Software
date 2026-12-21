@@ -1,6 +1,6 @@
 # Blackboard — Documento de Design
 
-Estado na versão **19.4** (dezembro de 2026). Este documento descreve o que o
+Estado na versão **19.5** (dezembro de 2026). Este documento descreve o que o
 Blackboard faz, como cada coisa se comporta e porquê. Serve para continuar o
 desenvolvimento noutro computador, e para o Claude perceber o programa antes
 de lhe mexer.
@@ -994,7 +994,9 @@ o "!" ficava tão grosso como o contorno e colava ao ponto.
     `https://outlook.office365.com/owa/?ItemID=<código>&exvsurl=1&viewmodel=ReadMessageItem`,
     que é o endereço que a própria Microsoft dá a esse código. Os endereços
     `outlook.office.com/mail/deeplink/read/<código>` e `/mail/id/<código>`
-    foram experimentados e abriam só a caixa de entrada. Ler o email
+    foram experimentados e abriam só a caixa de entrada. O código é o
+    "imutável" da Microsoft: o email mudado de pasta no Outlook continua a
+    abrir pelo envelope (confirmado pelo dono, 19.5). Ler o email
     inteiro exigiria ligar o Blackboard à conta Microsoft; ficou de fora.
   - **Ficheiro `.eml`** (Ficheiro → Guardar como, no Outlook): a nota tem
     "From <quem> · <dia> <hora>", o texto do email sem as respostas
